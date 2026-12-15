@@ -1,0 +1,1047 @@
+[
+ {
+  "strategy_id": "orb_vix_pcs_v1",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_15_60_1dte",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_10_40_mf_am",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "whisper_orb_pcs_35d_1100",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "whisper_time_30pm_10d55_pcs",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "orb_vix_pcs_sweep",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0dte_noon",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "whisper_monday_60t40_pcs",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "whisper_orb_pcs_35d_no_trail",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "whisper_iron_condor_narrow_135pm",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "whisper_pcs_1540_vix_gate",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "whisper_benchmark_1100_pcs",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "mechanical_vix_range_pcs",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "mechanical_trailing_pcs",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "whisper_iron_condor_trail_1203",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "pcs_vix_filtered_0dte",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ccs_iv_rank_breakout",
+  "structure": "ccs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "orb_short_call_0dte",
+  "structure": "ccs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "beta_weight_put_debit",
+  "structure": "put_debit_spread",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ccs_vix_iv_dual_filter",
+  "structure": "ccs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "pcs_price_vs_sma_pullback",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ic_event_avoidance",
+  "structure": "ic",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "gex_short_straddle",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "sequential_theta_harvest",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "short_strangle_0dte",
+  "structure": "short_strangle",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "gex_flip_regime_strangle",
+  "structure": "short_strangle",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "iv_diff_contango_strangle",
+  "structure": "short_strangle",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "call_debit_ma_crossover",
+  "structure": "call_debit_spread",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "put_debit_ma_crossover",
+  "structure": "put_debit_spread",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "orb_up_call_debit",
+  "structure": "call_debit_spread",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "orb_down_put_debit",
+  "structure": "put_debit_spread",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "orb_fade_credit_spread",
+  "structure": "ccs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "long_straddle_pre_event",
+  "structure": "long_straddle",
+  "param": "PROFIT_TARGET_PCT",
+  "values": [
+   25,
+   50,
+   75
+  ],
+  "reason": "profit target is the primary exit determinant"
+ },
+ {
+  "strategy_id": "price_vs_ma_trend_debit",
+  "structure": "call_debit_spread",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "index_premium_ladder",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "gex_regime_iron_fly",
+  "structure": "short_butterfly",
+  "param": "WING_WIDTH",
+  "values": [
+   5,
+   15,
+   30
+  ],
+  "reason": "wing width sets condor/butterfly risk"
+ },
+ {
+  "strategy_id": "orb_iron_condor",
+  "structure": "ic",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "iv_regime_switcher",
+  "structure": "ccs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "delta_targeted_ic",
+  "structure": "ic",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "wt_orb_pcs_35d",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "wt_narrow_ic_135",
+  "structure": "ic",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "wt_ic_trail_1203",
+  "structure": "ic",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_15_55_1dte",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1200",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1130",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0930",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_0930",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1100",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1100",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1230",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1230",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0130",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_0130",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_30_60_0355",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_25_60_open",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_trend_chaser",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_trend_chaser",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_monday_10_40",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1015",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0245",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1015",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_0245",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1130",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1200",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0215",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_0215",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ic_0355",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ic_0356",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_gap_up_momentum",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_hf_buy_trend",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_hf_buy_flat",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_hf_sell_flat",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_hf_sell_trend",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_gap_down_ccs",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_strong_sell",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_strong_buy",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_momentum_buy",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_orb_sell",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_orb_buy",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_gap_up_pcs",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_ccs_mod_sell",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_mod_buy",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_pcs_30_60_0356",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_orb_pcs_30_60",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "ira_orb_ccs_30_60",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "lib_wo_modified_1dte",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "lib_0dte_35orb_pcs",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "lib_1dte_159_pcs",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "lib_230_0dte_put",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "lib_130_0dte_put",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "lib_1130_0dte_call",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "lib_1220_0dte_call",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "lib_4dte_pcs",
+  "structure": "pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "lib_0dte_call_orb_high",
+  "structure": "pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets credit sold and risk profile"
+ },
+ {
+  "strategy_id": "lib_dadley_flytrap",
+  "structure": "pcs",
+  "param": "PROFIT_TARGET_PCT",
+  "values": [
+   25,
+   50,
+   75
+  ],
+  "reason": "profit target is the primary exit determinant"
+ }
+]

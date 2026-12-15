@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+
+# Environment & secrets
+.env
+data/.secret.key
+data/.secret.enc
+results/wt_ui/_creds.json
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Test / tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE / editor
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Runtime artifacts
+results/*.jsonl.bak
+results/master_results.csv
+results/master_results.jsonl
+*.log
+sweep/sweep_log.txt

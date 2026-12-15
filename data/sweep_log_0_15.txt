@@ -1,0 +1,18 @@
+﻿stored 95
+OK   lib_dadley_flytrap SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   lib_0dte_call_orb_high SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   lib_4dte_pcs SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   lib_1220_0dte_call SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   lib_1130_0dte_call SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   lib_130_0dte_put SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   lib_230_0dte_put SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   lib_1dte_159_pcs SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   lib_0dte_35orb_pcs SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   lib_wo_modified_1dte SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_orb_ccs_30_60 SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_orb_pcs_30_60 SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_pcs_30_60_0356 SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_pcs_mod_buy SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_ccs_mod_sell SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+
+batch 0:15 -> 15/15 ok -> data/sweep_batch_0_15.json

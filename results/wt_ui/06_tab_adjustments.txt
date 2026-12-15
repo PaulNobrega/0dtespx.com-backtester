@@ -1,0 +1,73 @@
+Skip to content
+Paul
+Dashboard
+Bots
+Positions
+Orders
+Execution Quality
+Strategy Health
+Reports
+Community
+New community activity
+RESEARCH
+Backtests
+GEX
+ACCOUNT
+Balance
+Brokers
+API
+HELP
+Guide
+Support
+
+Status Contact Terms Privacy
+
+© 2026 Whispertrades, LLC. All Rights Reserved.
+
+Search
+Ctrl+K
+Platform normal · market closed
+$55.38
+Trading on
+TRADE CCS Trend Chaser
+SPXW
+·
+Call Credit Spread
+·
+TRADE_Schwab (****6304)
+Disabled
+Not enabled
+
+Enabling it would trade 1 contract per position live in TRADE_Schwab (****6304) and look for its first entry tomorrow at 9:31 AM.
+
+OPEN POSITIONS
+0
+TODAY P&L
+$0
+LAST ACTIVE
+1 year ago
+ERRORS (7D)
+0
+Overview
+Entry
+Exit
+Adjustments
+Notifications
+Variables
+Performance
+Execution
+Strategy Health
+Log
+Adjustments
+
+Establish routines for modifying open positions
+
+Help
+New Adjustment
+Actions
+	TYPE	TIME	CONDITIONS	VALUE
+
+	Enter Second Position	9:35 AM to 3:00 PM	
+0 DTE
+Current profit over 50.00%
+	

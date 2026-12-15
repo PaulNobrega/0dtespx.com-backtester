@@ -1,0 +1,51 @@
+Skip to content
+Paul
+Dashboard
+Bots
+Positions
+Orders
+Execution Quality
+Strategy Health
+Reports
+Community
+New community activity
+RESEARCH
+Backtests
+GEX
+ACCOUNT
+Balance
+Brokers
+API
+HELP
+Guide
+Support
+
+Status Contact Terms Privacy
+
+© 2026 Whispertrades, LLC. All Rights Reserved.
+
+Strategy Health
+Search
+Ctrl+K
+Platform normal · market closed
+$55.38
+Trading on
+
+How your bots are trending and how well they track their backtests.
+
+0
+Needs attention
+0
+Watch
+0
+Healthy
+0
+Not enough data
+Enabled
+Disabled
+All
+By bot
+
+No enabled bots to show
+
+Every bot with a comparison is disabled. Choose Disabled or All above to see them.

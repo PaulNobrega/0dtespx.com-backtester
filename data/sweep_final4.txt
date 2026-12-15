@@ -1,0 +1,6 @@
+﻿stored 95
+covered: 93 | to run now: 2
+OK   lib_0dte_call_orb_high SHORT_CALL_DELTA -> completed scored 3 best 0.0 
+OK   lib_dadley_flytrap PROFIT_TARGET_PCT -> completed scored 3 best -15920.080000000002 
+
+0:200 -> 2/2 scored -> data/plan_results_0_200.json

@@ -1,0 +1,46 @@
+[
+ {
+  "batch_id": 2,
+  "status": "completed",
+  "declared_total": null,
+  "scored": 3,
+  "errors": [],
+  "best_pnl": 0.0,
+  "best_champion": 0.3,
+  "champions": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "strategy_id": "orb_vix_pcs_v1",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ },
+ {
+  "batch_id": 3,
+  "status": "completed",
+  "declared_total": null,
+  "scored": 3,
+  "errors": [],
+  "best_pnl": 0.0,
+  "best_champion": 0.3,
+  "champions": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "strategy_id": "ira_pcs_15_60_1dte",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets credit sold and risk profile"
+ }
+]

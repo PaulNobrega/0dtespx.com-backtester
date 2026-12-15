@@ -1,0 +1,81 @@
+Skip to content
+Paul
+Dashboard
+Bots
+Positions
+Orders
+Execution Quality
+Strategy Health
+Reports
+Community
+New community activity
+RESEARCH
+Backtests
+GEX
+ACCOUNT
+Balance
+Brokers
+API
+HELP
+Guide
+Support
+
+Status Contact Terms Privacy
+
+© 2026 Whispertrades, LLC. All Rights Reserved.
+
+Settings
+Search
+Ctrl+K
+Platform normal · market closed
+$55.38
+Trading on
+Settings
+Profile
+Bots & Trading
+Display
+Security
+Notifications
+Community
+API
+AI agents
+Profile
+Display Name*
+Profile Picture
+YAHNvty2tPIUE0E7q1Dq42iljKO0RUqYWr9AHaJ0.png
+Remove
+edit
+Contact
+
+Sign-in email: paul@paulnobrega.net. Change it below.
+
+Pushover.net Token
+
+No phone number for text alerts. Add one under Notifications.
+
+Choose what is sent to your phone and Pushover under Notifications.
+
+API
+You are currently opted-in to the Whispertrades API. If you wish to opt-out, please uncheck the box below.
+
+I agree to the API Terms
+
+Manage API tokens here
+
+Cancel
+Save
+Email address
+
+You sign in with paul@paulnobrega.net. Account email and password resets go to this address.
+
+New email address
+Current password
+
+We will email a link to the new address that you will need to click to confirm.
+
+Send confirmation link
+Close account
+
+Closing your account deletes your bots, broker connections, backtests, balance, community content and payment methods. It is permanent, with no recovery and no export afterwards. What gets deleted, in full.
+
+I want to close my account

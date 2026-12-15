@@ -1,0 +1,154 @@
+Skip to content
+Paul
+Dashboard
+Bots
+Positions
+Orders
+Execution Quality
+Strategy Health
+Reports
+Community
+New community activity
+RESEARCH
+Backtests
+GEX
+ACCOUNT
+Balance
+Brokers
+API
+HELP
+Guide
+Support
+
+Status Contact Terms Privacy
+
+© 2026 Whispertrades, LLC. All Rights Reserved.
+
+Search
+Ctrl+K
+Platform normal · market closed
+$55.38
+Trading on
+TRADE CCS Trend Chaser
+SPXW
+·
+Call Credit Spread
+·
+TRADE_Schwab (****6304)
+Disabled
+Not enabled
+
+Enabling it would trade 1 contract per position live in TRADE_Schwab (****6304) and look for its first entry tomorrow at 9:31 AM.
+
+OPEN POSITIONS
+0
+TODAY P&L
+$0
+LAST ACTIVE
+1 year ago
+ERRORS (7D)
+0
+Overview
+Entry
+Exit
+Adjustments
+Notifications
+Variables
+Performance
+Execution
+Strategy Health
+Log
+Edit Entry Condition
+Allocation
+Frequency*
+Sequential
+Daily
+Weekly
+Monthly
+Maximum Concurrent Positions*
+1
+2
+3
+4
+5
+Allocation Type*
+Leverage Amount
+Percent of Portfolio
+Contract Quantity
+Contract Quantity*
+contracts
+Strike Selection
+Days to Expiration
+Minimum DTE*
+Target DTE*
+Maximum DTE*
+Call Strike
+Call Short Strike Target*
+Select an option
+Delta
+Premium
+% OTM
+GEX Call Wall
+GEX Flip Level
+GEX Put Wall
+Minimum Δ
+Target Δ*
+Maximum Δ
+Call Spread
+Call Spread Target*
+Select an option
+Delta
+Points
+Premium
+Percent
+Units
+$
+%
+Long Strike Target Premium*
+$
+Restrict Spread Width By
+Points
+Percent
+Minimum Width
+points
+Maximum Width
+points
+Entry Filters
+Add filter
+Timing
+Days of week
+Monday
+Tuesday
+Wednesday
+Thursday
+Friday
+Earliest Entry Time
+9:31 AM
+9:31 AM
+Latest Entry Time
+9:35 AM
+9:35 AM
+Entry filters
+None set
+
+No filters. Entries follow the schedule alone.
+
+Add filter
+POPULAR
+Economic events
+VIX level
+Price vs MA
+Miscellaneous
+Entry Speed*
+Select an option
+Super Patient
+Patient
+Normal
+Aggressive
+Super Aggressive
+Move Strike Selection With Conflict
+If this bot tries to open a new position, and a selected strike conflicts with an existing position or order in your brokerage account (ie: attempt to short a call that you currently hold long), each leg enabled below will shift to the best available strike within its movement limits. A leg that is off, or that has no available strike within its limits, blocks the entry and the bot instead waits for the market to move away from the conflict. Limits are measured in points from the originally selected strike; leave a limit blank for no limit.
+Short Call
+Long Call
+Variables (Advanced)
+Cancel Save

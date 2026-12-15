@@ -1,0 +1,26 @@
+[
+ {
+  "strategy_id": "orb_vix_pcs_v1",
+  "signal_type": "orb_dual_side",
+  "structure": "pcs",
+  "validated": false,
+  "saved": true,
+  "validation": "400 invalid_source: {\"error\":\"invalid_source\",\"message\":\"The code failed validation: compile: strategy.star:361:26: undefined: trig_lo (did you mean trig_l?)\"}"
+ },
+ {
+  "strategy_id": "ira_pcs_15_60_1dte",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,763 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a "
+ },
+ {
+  "strategy_id": "ira_pcs_10_40_mf_am",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,762 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a "
+ }
+]

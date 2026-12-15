@@ -1,0 +1,754 @@
+[
+ {
+  "strategy_id": "ira_pcs_15_60_1dte",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,506 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_10_40_mf_am",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,505 bytes)"
+ },
+ {
+  "strategy_id": "whisper_orb_pcs_35d_1100",
+  "signal_type": "orb",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,811 bytes)"
+ },
+ {
+  "strategy_id": "whisper_time_30pm_10d55_pcs",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,539 bytes)"
+ },
+ {
+  "strategy_id": "orb_vix_pcs_sweep",
+  "signal_type": "orb",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,800 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0dte_noon",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,512 bytes)"
+ },
+ {
+  "strategy_id": "whisper_monday_60t40_pcs",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,411 bytes)"
+ },
+ {
+  "strategy_id": "whisper_orb_pcs_35d_no_trail",
+  "signal_type": "orb",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,681 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "whisper_iron_condor_narrow_135pm",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,522 bytes)"
+ },
+ {
+  "strategy_id": "whisper_pcs_1540_vix_gate",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,728 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a "
+ },
+ {
+  "strategy_id": "whisper_benchmark_1100_pcs",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,515 bytes)"
+ },
+ {
+  "strategy_id": "mechanical_vix_range_pcs",
+  "signal_type": "orb",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,806 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "mechanical_trailing_pcs",
+  "signal_type": "orb",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,863 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "whisper_iron_condor_trail_1203",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,597 bytes)"
+ },
+ {
+  "strategy_id": "pcs_vix_filtered_0dte",
+  "signal_type": "iv",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,562 bytes)"
+ },
+ {
+  "strategy_id": "ccs_iv_rank_breakout",
+  "signal_type": "iv",
+  "structure": "ccs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,557 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a "
+ },
+ {
+  "strategy_id": "orb_short_call_0dte",
+  "signal_type": "orb",
+  "structure": "ccs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,383 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "beta_weight_put_debit",
+  "signal_type": "beta",
+  "structure": "put_debit_spread",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,654 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a "
+ },
+ {
+  "strategy_id": "ccs_vix_iv_dual_filter",
+  "signal_type": "iv",
+  "structure": "ccs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,620 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a "
+ },
+ {
+  "strategy_id": "pcs_price_vs_sma_pullback",
+  "signal_type": "trend",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,602 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "ic_event_avoidance",
+  "signal_type": "time",
+  "structure": "ic",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (12,665 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "gex_short_straddle",
+  "signal_type": "gex",
+  "structure": "short_straddle",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,752 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a "
+ },
+ {
+  "strategy_id": "sequential_theta_harvest",
+  "signal_type": "time",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,410 bytes)"
+ },
+ {
+  "strategy_id": "short_strangle_0dte",
+  "signal_type": "time",
+  "structure": "short_strangle",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,406 bytes)"
+ },
+ {
+  "strategy_id": "gex_flip_regime_strangle",
+  "signal_type": "gex",
+  "structure": "short_strangle",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,758 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a "
+ },
+ {
+  "strategy_id": "iv_diff_contango_strangle",
+  "signal_type": "iv",
+  "structure": "short_strangle",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,633 bytes)"
+ },
+ {
+  "strategy_id": "call_debit_ma_crossover",
+  "signal_type": "trend",
+  "structure": "call_debit_spread",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,061 bytes)"
+ },
+ {
+  "strategy_id": "put_debit_ma_crossover",
+  "signal_type": "trend",
+  "structure": "put_debit_spread",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,063 bytes)"
+ },
+ {
+  "strategy_id": "orb_up_call_debit",
+  "signal_type": "orb",
+  "structure": "call_debit_spread",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,578 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "orb_down_put_debit",
+  "signal_type": "orb",
+  "structure": "put_debit_spread",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,554 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "orb_fade_credit_spread",
+  "signal_type": "orb_fade",
+  "structure": "ccs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,291 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "long_straddle_pre_event",
+  "signal_type": "time",
+  "structure": "long_straddle",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,412 bytes)"
+ },
+ {
+  "strategy_id": "price_vs_ma_trend_debit",
+  "signal_type": "trend",
+  "structure": "call_debit_spread",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,492 bytes)"
+ },
+ {
+  "strategy_id": "index_premium_ladder",
+  "signal_type": "time",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,602 bytes)"
+ },
+ {
+  "strategy_id": "gex_regime_iron_fly",
+  "signal_type": "gex",
+  "structure": "short_butterfly",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,753 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a "
+ },
+ {
+  "strategy_id": "orb_iron_condor",
+  "signal_type": "orb",
+  "structure": "ic",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,641 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "iv_regime_switcher",
+  "signal_type": "iv",
+  "structure": "ccs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,514 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a "
+ },
+ {
+  "strategy_id": "delta_targeted_ic",
+  "signal_type": "time",
+  "structure": "ic",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,558 bytes)"
+ },
+ {
+  "strategy_id": "wt_orb_pcs_35d",
+  "signal_type": "orb",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,640 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "wt_narrow_ic_135",
+  "signal_type": "time",
+  "structure": "ic",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,402 bytes)"
+ },
+ {
+  "strategy_id": "wt_ic_trail_1203",
+  "signal_type": "time",
+  "structure": "ic",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,559 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_15_55_1dte",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,508 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1200",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,506 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1130",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,506 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0930",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,506 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_0930",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,405 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1100",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,506 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1100",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,405 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1230",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,405 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1230",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,506 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0130",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,506 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_0130",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,405 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_30_60_0355",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,505 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_25_60_open",
+  "signal_type": "orb",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,833 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "ira_pcs_trend_chaser",
+  "signal_type": "trend",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,972 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_trend_chaser",
+  "signal_type": "trend",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,871 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_monday_10_40",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,508 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1015",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,506 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0245",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,506 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1015",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,405 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_0245",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,405 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1130",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,405 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1200",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,405 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0215",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,506 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_0215",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,405 bytes)"
+ },
+ {
+  "strategy_id": "ira_ic_0355",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,396 bytes)"
+ },
+ {
+  "strategy_id": "ira_ic_0356",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,396 bytes)"
+ },
+ {
+  "strategy_id": "ira_gap_up_momentum",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,679 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_hf_buy_trend",
+  "signal_type": "trend",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,972 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_hf_buy_flat",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,507 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_hf_sell_flat",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,407 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_hf_sell_trend",
+  "signal_type": "trend",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,872 bytes)"
+ },
+ {
+  "strategy_id": "ira_gap_down_ccs",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,579 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_strong_sell",
+  "signal_type": "trend",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,868 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_strong_buy",
+  "signal_type": "trend",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,968 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_momentum_buy",
+  "signal_type": "orb",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,485 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "ira_ccs_orb_sell",
+  "signal_type": "orb_fade",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,287 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "ira_pcs_orb_buy",
+  "signal_type": "orb",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,482 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "ira_gap_up_pcs",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,675 bytes)"
+ },
+ {
+  "strategy_id": "ira_ccs_mod_sell",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,403 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_mod_buy",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,503 bytes)"
+ },
+ {
+  "strategy_id": "ira_pcs_30_60_0356",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,505 bytes)"
+ },
+ {
+  "strategy_id": "ira_orb_pcs_30_60",
+  "signal_type": "orb",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,481 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "ira_orb_ccs_30_60",
+  "signal_type": "orb",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,597 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "lib_wo_modified_1dte",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,508 bytes)"
+ },
+ {
+  "strategy_id": "lib_0dte_35orb_pcs",
+  "signal_type": "orb",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,167 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "lib_1dte_159_pcs",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,403 bytes)"
+ },
+ {
+  "strategy_id": "lib_230_0dte_put",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,403 bytes)"
+ },
+ {
+  "strategy_id": "lib_130_0dte_put",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,420 bytes)"
+ },
+ {
+  "strategy_id": "lib_1130_0dte_call",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,041 bytes)"
+ },
+ {
+  "strategy_id": "lib_1220_0dte_call",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,041 bytes)"
+ },
+ {
+  "strategy_id": "lib_4dte_pcs",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": false,
+  "saved": true,
+  "validation": "Validating..."
+ },
+ {
+  "strategy_id": "lib_0dte_call_orb_high",
+  "signal_type": "orb",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (10,384 bytes)This strategy placed no order on the trading session we checked. That is expected when entry depends on a market condition that did not hold that day \u2014 and worth a"
+ },
+ {
+  "strategy_id": "lib_dadley_flytrap",
+  "signal_type": "time_entry",
+  "structure": "pcs",
+  "validated": true,
+  "saved": true,
+  "validation": "Valid Starlark source. (9,403 bytes)"
+ }
+]

@@ -1,0 +1,204 @@
+Automated Trading
+Backtesting
+AI Agents
+Pricing
+Log in
+Sign up
+Know your options trading edge before you risk a dollar.
+
+Backtest a strategy on 10-second data, run it as a bot in your own brokerage account, and see whether live matches the test. Want a dry run first? Paper trading is built in.
+
+Create a free account
+See a real backtest →
+
+No subscription. Backtests $0.50 per run, bots $1.10 per trading day.
+
+PROOF, NOT PROMISES
+
+<3%
+Margin of error between backtests and thousands of live trades
+
+8.5M+
+Contracts traded by live bots
+
+99.98%
+Uptime over the last 12 months
+
+132B+
+Historical quotes for options backtesting
+
+846M+
+Backtest trades simulated
+
+Real bots, real fills, and real market data, in live markets since March 2021.
+
+YOUR BROKER. YOUR ACCOUNT. YOUR MONEY.
+
+Trade in your own Schwab, tastytrade, or Tradier account.
+
+Your money never leaves your broker. We're not a broker, and we don't hold your funds. We just send the orders your strategy tells us to, straight to the account you already have.
+
+One switch stops every bot
+Close any position by hand
+Alerts by email, text, and push
+
+How you stay in control →
+
+HOW IT WORKS
+
+Test it. Automate it. Then hold it to the test.
+
+Three steps in one account, with no code.
+
+1
+STEP 1:
+BACKTEST IT
+
+Intraday options backtesting
+
+Test a strategy on 10-second option quotes back to 2016 before it trades a dollar. Fills are priced at what real orders of the same kind filled at, with nothing to tune, and every trade is open to inspection, minute by minute.
+
+Explore intraday options backtesting
+Open a real one, no account needed →
+
+2
+STEP 2:
+AUTOMATE IT
+
+Automated options trading
+
+A finished backtest becomes a bot in one click. It watches the market every trading day and places the orders in your own brokerage account, with every decision logged and alerts for fills, targets, and stops. Start with a single options trading bot or run a whole fleet.
+
+Explore automated options trading
+
+3
+STEP 3:
+HOLD IT TO THE TEST
+
+Strategy Health: does live match the test?
+
+Every night, Whispertrades backtests each live bot's own settings over the days it traded and sets the two side by side. You see the difference in dollars and where it came from: fills, timing, strike selection, fees, and missed entries. A bot that falls far behind its backtest is flagged. It is free, with nothing to set up.
+
+How Strategy Health works →
+Create a free account
+
+The account is free, and no card is needed to sign up.
+
+PRODUCT TOUR
+
+See where you will spend your time
+Positions
+Strikes, deltas, entry and current price, and live P/L on every open position.
+Bots
+Each bot's status, its profit today, and its entry and exit rules on one page.
+Execution Quality
+Fill rate, spread capture, slippage against the mid, and time to fill, measured on every order.
+Strategy Health
+Every live bot beside a backtest of its own settings, with the gap in dollars and per trade.
+Backtest charts
+Returns by year, month, and weekday, drawdowns, trade distributions, and entry conditions on every backtest.
+iPhone app
+Watch balances, positions, and bots, run backtests, and get push alerts for fills, targets, and stops.
+
+Down to the leg.
+
+Open this picture at full size:
+Create a free account
+Dealer gamma exposure (GEX)
+
+See where market makers are positioned and how their hedging activity creates support and resistance levels. Use GEX data as entry conditions in your SPX backtests and live GEX trading bots.
+
+Put wall, call wall, and flip level identification
+GEX breakdown by strike and days to expiration
+Backtest SPX strikes at key GEX levels
+Create a free account
+Learn how GEX conditions work →
+
+The GEX page is free with any account.
+
+PRICING
+
+Pay only for what you use
+
+No commitments or monthly subscriptions. Only pay for what you use, while you are using it. See the full rate table →
+
+AUTOMATED TRADING
+from
+$1.10
+/trading day
+
+Let our bots execute your trades for you
+
+Trades in your own Schwab, tastytrade, or Tradier account
+
+Half price while a bot has no open position
+
+Volume discounts from your second bot
+
+No code, nothing to install
+
+No monthly fee or long-term commitments
+
+Create a free account
+BACKTESTING
+$0.50
+/position
+
+High-fidelity, intraday options backtesting
+
+10-second option quotes, 2016 to today
+
+Shorter date ranges cost less: a one-month test runs for under a penny
+
+Fills priced from real orders, with nothing to tune
+
+Every trade open to inspection, minute by minute
+
+Up to 90% off when you run bots
+
+No monthly fee or long-term commitments
+
+Run your first backtest
+Common questions
+
+Everything the skeptics ask before they sign up.
+
+Is Whispertrades a broker?
+Can I try it without risking real money?
+Do I need to know how to code?
+What brokers do you support?
+Can I stop or pause at any time?
+See more frequently asked questions
+→
+Ready to jump in?
+No subscription. Pay only when you trade.
+Create a free account
+Documentation
+Footer
+
+No-code automated options trading and intraday backtesting.
+
+PRODUCT
+Automated Trading
+Backtesting
+AI Agents
+Options Trading Bot
+Pricing
+BROKERS
+Schwab
+tastytrade
+Tradier
+RESOURCES
+Documentation
+Status
+Contact
+LEGAL
+Terms
+Risk
+Privacy
+
+Whispertrades is not a registered brokerage firm or investment/financial advisor. Whispertrades does not manage or hold your money, and we do not make or advise financial decisions on your behalf. We provide a platform for you to formulate trading strategies and automate the execution of your strategies.
+
+© 2026 Whispertrades, LLC. All Rights Reserved.
+
+Dark Mode

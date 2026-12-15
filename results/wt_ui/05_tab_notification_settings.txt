@@ -1,0 +1,361 @@
+Skip to content
+Paul
+Dashboard
+Bots
+Positions
+Orders
+Execution Quality
+Strategy Health
+Reports
+Community
+New community activity
+RESEARCH
+Backtests
+GEX
+ACCOUNT
+Balance
+Brokers
+API
+HELP
+Guide
+Support
+
+Status Contact Terms Privacy
+
+© 2026 Whispertrades, LLC. All Rights Reserved.
+
+Notification Settings
+Search
+Ctrl+K
+Platform normal · market closed
+$55.38
+Trading on
+Settings
+Profile
+Bots & Trading
+Display
+Security
+Notifications
+Community
+API
+AI agents
+Destinations
+Website
+
+Ready. The bell on the website and the Alerts screen in the app.
+
+Email
+Verified
+
+paul@paulnobrega.net
+
+Change
+Turn off all email
+SMS
+
+No phone number yet.
+
+Add a phone number
+Push
+
+Sign in to the Whispertrades app on your phone and turn on notifications.
+
+Get the iPhone app
+Manage devices
+Pushover
+
+No token yet.
+
+Add your Pushover.net user token
+Discord
+
+No account webhook yet. 0 alerts post to Discord using their own URL.
+
+Add a Discord webhook
+Bot Recaps
+Daily
+Weekly
+Monthly
+Bot Notifications
+Add Notification
+0
+No results
+Loading...
+	Notification	Delivery	Last Sent
+No notifications configured
+Bot activity
+Email me on errors(17)
+Text me on errors(17)
+Push me on errors(17)
+Turn everything off
+Search activities
+Only rows that notify me
+Select rows
+Expand all
+Activity
+ 
+	
+Email
+	
+SMS
+	
+Push
+	
+Pushover
+	
+Limits
+
+
+Entries
+13
+	·
+0
+	·
+0
+	·
+0
+	·
+0
+	
+
+Exits
+12
+	·
+0
+	·
+0
+	·
+0
+	·
+0
+	
+
+Fill Review
+3
+	1	·
+0
+	·
+0
+	·
+0
+	
+
+Monitored Stops
+8
+	·
+0
+	·
+0
+	·
+0
+	·
+0
+	
+
+Broker Stop Orders
+7
+	·
+0
+	·
+0
+	·
+0
+	·
+0
+	
+
+Trailing Stops
+6
+	·
+0
+	·
+0
+	·
+0
+	·
+0
+	
+
+Moving Average Stops
+2
+	·
+0
+	·
+0
+	·
+0
+	·
+0
+	
+
+Adjustments
+15
+	·
+0
+	·
+0
+	·
+0
+	·
+0
+	
+
+Strategy Health
+4
+	·
+0
+	·
+0
+	·
+0
+	·
+0
+	
+
+Bot Changes
+4
+	·
+0
+	·
+0
+	·
+0
+	·
+0
+	
+
+API
+1
+	·
+0
+	·
+0
+	·
+0
+	·
+0
+	
+
+Brokerage Account
+2
+	·
+0
+	·
+0
+	·
+0
+	·
+0
+	
+Backtests
+
+Backtest runs
+
+When your backtest runs finish or fail, and where a failed run's charge went. A sweep sends one notice when its last run ends, and email goes only when a run took two minutes or more.
+
+Website
+Email
+Service status
+
+Outages and maintenance on the parts of Whispertrades you use.
+
+Only my brokers
+Subscribe to everything
+Turn everything off
+Component	Website	Email	Push	Pushover	SMS
+Website					
+Bot Website Access					
+Bot Engine					
+Market Data					
+Schwab Connection					
+tastytrade Connection					
+Tradier Connection					
+Backtester Website Access					
+Backtester Engine					
+Whispertrades API					
+Community
+
+Direct messages, mentions, replies to your messages, threads you watch, new threads in your groups, and requests to join a public group and their answers.
+
+Community notifications on my phone
+
+Direct messages, mentions, replies to your messages, threads you watch, new threads in your groups, and requests to join a public group and their answers.
+
+Community notifications on my phone
+
+Community emails
+
+Replies, mentions and digests from the community.
+
+Community emails
+All community settings
+Mobile Devices
+
+Every phone signed in to the Whispertrades app, and whether it gets notifications, is listed under Settings → Security, where you can sign one out or sign out of the app everywhere.
+
+Always on
+
+Whispertrades sends these without a setting. They keep you and your money safe.
+
+Kill switch reminders
+
+Reminders to confirm your bots should stay enabled, and the notice when the switch fires. Frequency is under Bots & Trading.
+
+Email
+Website
+Push
+
+Bots disabled below zero
+
+Your bots were disabled because your balance went below zero.
+
+Email
+Website
+Push
+
+Low balance warnings
+
+At 14, 7 and 3 days of runway. Silenced while a Whispertrades balance alert is enabled above.
+
+Email
+
+Broker connection expiry
+
+Your broker connection is about to expire, has expired or stopped working.
+
+Email
+Website
+Push
+
+API token expiry
+
+An API token you created is about to expire.
+
+Email
+
+Payments
+
+Receipts, failed charges and subscription changes.
+
+Email
+Website
+
+Support tickets
+
+Replies to tickets you opened.
+
+Email
+Website
+
+Account security
+
+A sign-in from a browser or phone new to your account, sign-in paused after too many wrong passwords or two-factor codes, your password changed or reset, two-factor authentication turned on, off or reset, new recovery codes, a passkey added or removed, your sign-in email changed, or an AI agent connected, disconnected, given more access, kept connected, about to end or expired.
+
+Email
+Push
+
+Email verification
+
+The link that confirms your address.
+
+Email

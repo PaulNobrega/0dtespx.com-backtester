@@ -1,0 +1,18 @@
+﻿stored 95
+OK   ira_gap_up_pcs SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_pcs_orb_buy SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_ccs_orb_sell SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_pcs_momentum_buy SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_pcs_strong_buy SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_ccs_strong_sell SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_gap_down_ccs SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_ccs_hf_sell_trend SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_ccs_hf_sell_flat SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_pcs_hf_buy_flat SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_pcs_hf_buy_trend SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_gap_up_momentum SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_ic_0356 SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_ic_0355 SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+OK   ira_ccs_25_55_0215 SHORT_PUT_DELTA [0.1, 0.2, 0.3] completed scored 3 
+
+batch 15:30 -> 15/15 ok -> data/sweep_batch_15_30.json

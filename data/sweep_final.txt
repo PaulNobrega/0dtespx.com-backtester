@@ -1,0 +1,100 @@
+﻿stored 95
+OK   orb_vix_pcs_v1 SHORT_PUT_DELTA -> completed scored 3 best 0.0 
+OK   ira_pcs_15_60_1dte SHORT_PUT_DELTA -> completed scored 3 best -752.6 
+OK   ira_pcs_10_40_mf_am SHORT_PUT_DELTA -> completed scored 3 best -224.52 
+OK   whisper_orb_pcs_35d_1100 SHORT_PUT_DELTA -> completed scored 3 best -34.76 
+OK   whisper_time_30pm_10d55_pcs SHORT_PUT_DELTA -> completed scored 3 best -448.08 
+OK   orb_vix_pcs_sweep SHORT_PUT_DELTA -> completed scored 3 best 0.0 
+OK   ira_pcs_25_55_0dte_noon SHORT_PUT_DELTA -> completed scored 3 best -362.0 
+OK   whisper_monday_60t40_pcs SHORT_PUT_DELTA -> completed scored 3 best 0.0 
+OK   whisper_orb_pcs_35d_no_trail SHORT_PUT_DELTA -> completed scored 3 best 0.0 
+OK   whisper_iron_condor_narrow_135pm SHORT_PUT_DELTA -> completed scored 3 best -292.72 
+OK   whisper_pcs_1540_vix_gate SHORT_PUT_DELTA -> completed scored 3 best 0.0 
+OK   whisper_benchmark_1100_pcs SHORT_PUT_DELTA -> completed scored 3 best -1082.32 
+OK   mechanical_vix_range_pcs SHORT_PUT_DELTA -> completed scored 3 best 0.0 
+OK   mechanical_trailing_pcs SHORT_CALL_DELTA -> completed scored 3 best 0.0 
+OK   whisper_iron_condor_trail_1203 SHORT_PUT_DELTA -> completed scored 3 best -193.32 
+OK   pcs_vix_filtered_0dte SHORT_PUT_DELTA -> completed scored 3 best -69.64 
+OK   ccs_iv_rank_breakout SHORT_CALL_DELTA -> completed scored 3 best 0.0 
+OK   orb_short_call_0dte SHORT_CALL_DELTA -> completed scored 3 best 0.0 
+OK   beta_weight_put_debit SHORT_PUT_DELTA -> completed scored 3 best 0.0 
+OK   ccs_vix_iv_dual_filter SHORT_CALL_DELTA -> completed scored 3 best 0.0 
+OK   pcs_price_vs_sma_pullback SHORT_PUT_DELTA -> completed scored 3 best 0.0 
+OK   ic_event_avoidance SHORT_PUT_DELTA -> completed scored 3 best -484.96 
+OK   gex_short_straddle SHORT_PUT_DELTA -> completed scored 3 best 0.0 
+OK   sequential_theta_harvest SHORT_PUT_DELTA -> completed scored 3 best -119.16 
+OK   short_strangle_0dte SHORT_PUT_DELTA -> completed scored 3 best -133.56 
+OK   gex_flip_regime_strangle SHORT_PUT_DELTA -> completed scored 3 best 0.0 
+OK   iv_diff_contango_strangle SHORT_PUT_DELTA -> completed scored 3 best -94.04 
+python.exe : Traceback (most recent call last):
+At line:2 char:1
++ & .\.venv\Scripts\python.exe tmp_sweep_run.py 0 95 2>&1 | Out-File -E ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Traceback (most recent call last)::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 1319, in do_open
+    h.request(req.get_method(), req.selector, req.data, headers,
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+              encode_chunked=req.has_header('Transfer-encoding'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1358, in request
+    self._send_request(method, url, body, headers, encode_chunked)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1404, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1353, in endheaders
+    self._send_output(message_body, encode_chunked=encode_chunked)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1113, in _send_output
+    self.send(msg)
+    ~~~~~~~~~^^^^^
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1057, in send
+    self.connect()
+    ~~~~~~~~~~~~^^
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1023, in connect
+    self.sock = self._create_connection(
+                ~~~~~~~~~~~~~~~~~~~~~~~^
+        (self.host,self.port), self.timeout, self.source_address)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\socket.py", line 864, in create_connection
+    raise exceptions[0]
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\socket.py", line 849, in create_connection
+    sock.connect(sa)
+    ~~~~~~~~~~~~^^^^
+ConnectionRefusedError: [WinError 10061] No connection could be made because the target machine actively refused it
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\PROGRAMMING\backtest0dtespx\tmp_sweep_run.py", line 115, in <module>
+    main()
+    ~~~~^^
+  File "D:\PROGRAMMING\backtest0dtespx\tmp_sweep_run.py", line 99, in main
+    result = run_sweep(item["param"], item["values"], row["id"], sid)
+  File "D:\PROGRAMMING\backtest0dtespx\tmp_sweep_run.py", line 65, in run_sweep
+    final = wait_batch(batch)
+  File "D:\PROGRAMMING\backtest0dtespx\tmp_sweep_run.py", line 30, in wait_batch
+    _, prog = call(f"/api/sweeps/{batch}/progress")
+              ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\PROGRAMMING\backtest0dtespx\tmp_sweep_run.py", line 21, in call
+    with urllib.request.urlopen(req, timeout=300) as resp:
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 189, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 489, in open
+    response = self._open(req, data)
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 506, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+                              '_open', req)
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 466, in _call_chain
+    result = func(*args)
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 1348, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Paul\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 1322, in do_open
+    raise URLError(err)
+urllib.error.URLError: <urlopen error [WinError 10061] No connection could be made because the target machine actively 
+refused it>

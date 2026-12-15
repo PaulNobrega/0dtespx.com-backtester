@@ -1,0 +1,6 @@
+﻿zero-fill strategies to re-run: 16
+  gex_regime_iron_fly completed [(0, 0.0), (0, 0.0), (0, 0.0)]
+  ira_ccs_25_60_open completed [(0, 0.0), (0, 0.0), (0, 0.0)]
+  ira_ccs_orb_sell completed [(0, 0.0), (0, 0.0), (0, 0.0)]
+  ira_orb_ccs_30_60 completed [(0, 0.0), (0, 0.0), (0, 0.0)]
+  ira_orb_pcs_30_60 completed [(0, 0.0), (0, 0.0), (0, 0.0)]

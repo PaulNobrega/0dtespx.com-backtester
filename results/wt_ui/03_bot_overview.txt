@@ -1,0 +1,138 @@
+Skip to content
+Paul
+Dashboard
+Bots
+Positions
+Orders
+Execution Quality
+Strategy Health
+Reports
+Community
+New community activity
+RESEARCH
+Backtests
+GEX
+ACCOUNT
+Balance
+Brokers
+API
+HELP
+Guide
+Support
+
+Status Contact Terms Privacy
+
+© 2026 Whispertrades, LLC. All Rights Reserved.
+
+Search
+Ctrl+K
+Platform normal · market closed
+$55.38
+Trading on
+TRADE CCS Trend Chaser
+SPXW
+·
+Call Credit Spread
+·
+TRADE_Schwab (****6304)
+Disabled
+Not enabled
+
+Enabling it would trade 1 contract per position live in TRADE_Schwab (****6304) and look for its first entry tomorrow at 9:31 AM.
+
+OPEN POSITIONS
+0
+TODAY P&L
+$0
+LAST ACTIVE
+1 year ago
+ERRORS (7D)
+0
+Overview
+Entry
+Exit
+Adjustments
+Notifications
+Variables
+Performance
+Execution
+Strategy Health
+Log
+TODAY
+$0
+0 positions
+MTD
+$0
+0 positions
+YTD
+$0
+0 positions
+TOTAL P&L
+-$3,967
+28 positions
+Recent Positions
+SPXW Tue Mar 11th +1 5810c -1 5660c
+Closed
+
+Closed 1 year ago
+
+$147
+11.8% P/L
+SPXW Wed Mar 5th +1 5950c -1 5820c
+Closed
+
+Closed 1 year ago
+
+-$793
+-79.3% P/L
+SPXW Wed Mar 5th +1 5950c -1 5835c
+Closed
+
+Closed 1 year ago
+
+$377
+32.2% P/L
+Entry Checks
+
+Not enabled, so its checks do not run.
+
+Entry frequency
+Daily (max 5 concurrent positions)
+Days of the week
+All
+Earliest entry time
+9:31 AM
+Latest entry time
+9:35 AM
+Maximum entries per day
+1 a day
+
+In the order the engine runs them. It stops at the first check that turns an entry away, so the checks after it have no result.
+
+Performance
+Balance
+Return %
+Daily
+Weekly
+Monthly
+Mar '25
+Apr '25
+May '25
+Jun '25
+Jul '25
+Aug '25
+-$5k
+-$4k
+-$3k
+-$2k
+-$1k
+$0k
+Recent Activity
+Show Verbose
+View all logs
+
+No activity yet
+
+Bot activity will appear here as it runs.
+
+Notes

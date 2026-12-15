@@ -1,0 +1,1237 @@
+[
+ {
+  "strategy_id": "orb_vix_pcs_v1",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_15_60_1dte",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_10_40_mf_am",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "whisper_orb_pcs_35d_1100",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "whisper_time_30pm_10d55_pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "orb_vix_pcs_sweep",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0dte_noon",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "whisper_monday_60t40_pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "whisper_orb_pcs_35d_no_trail",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "whisper_iron_condor_narrow_135pm",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "whisper_pcs_1540_vix_gate",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "whisper_benchmark_1100_pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "mechanical_vix_range_pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "mechanical_trailing_pcs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "whisper_iron_condor_trail_1203",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "pcs_vix_filtered_0dte",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ccs_iv_rank_breakout",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "orb_short_call_0dte",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "beta_weight_put_debit",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ccs_vix_iv_dual_filter",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "pcs_price_vs_sma_pullback",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ic_event_avoidance",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "gex_short_straddle",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "sequential_theta_harvest",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "short_strangle_0dte",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "gex_flip_regime_strangle",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "iv_diff_contango_strangle",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "call_debit_ma_crossover",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "put_debit_ma_crossover",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "orb_up_call_debit",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "orb_down_put_debit",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "orb_fade_credit_spread",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "long_straddle_pre_event",
+  "param": "PROFIT_TARGET_PCT",
+  "values": [
+   25,
+   50,
+   75
+  ],
+  "reason": "profit target is the primary exit determinant",
+  "champion": 25.0,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "price_vs_ma_trend_debit",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "index_premium_ladder",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "gex_regime_iron_fly",
+  "param": "WING_WIDTH",
+  "values": [
+   5,
+   15,
+   30
+  ],
+  "reason": "wing width sets condor/straddle risk",
+  "champion": 5,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "orb_iron_condor",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "iv_regime_switcher",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "delta_targeted_ic",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "wt_orb_pcs_35d",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "wt_narrow_ic_135",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "wt_ic_trail_1203",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_15_55_1dte",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1200",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1130",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0930",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_0930",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1100",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1100",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1230",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1230",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0130",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_0130",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_30_60_0355",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_25_60_open",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_trend_chaser",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_trend_chaser",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_monday_10_40",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_1015",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0245",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1015",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_0245",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1130",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_1200",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_25_55_0215",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_25_55_0215",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ic_0355",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ic_0356",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_gap_up_momentum",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_hf_buy_trend",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_hf_buy_flat",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_hf_sell_flat",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_hf_sell_trend",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_gap_down_ccs",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_strong_sell",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.3,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_strong_buy",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_momentum_buy",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_orb_sell",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_orb_buy",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_gap_up_pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_ccs_mod_sell",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_mod_buy",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_pcs_30_60_0356",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_orb_pcs_30_60",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "ira_orb_ccs_30_60",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.3,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "lib_wo_modified_1dte",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "lib_0dte_35orb_pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "lib_1dte_159_pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "lib_230_0dte_put",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "lib_130_0dte_put",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "lib_1130_0dte_call",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "lib_1220_0dte_call",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "lib_4dte_pcs",
+  "param": "SHORT_PUT_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short put delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "lib_0dte_call_orb_high",
+  "param": "SHORT_CALL_DELTA",
+  "values": [
+   0.1,
+   0.2,
+   0.3
+  ],
+  "reason": "short call delta sets the credit sold and the risk profile",
+  "champion": 0.1,
+  "best_pnl": 1234.56,
+  "runs": 3
+ },
+ {
+  "strategy_id": "lib_dadley_flytrap",
+  "param": "WING_WIDTH",
+  "values": [
+   5,
+   15,
+   30
+  ],
+  "reason": "wing width sets condor/straddle risk",
+  "champion": 5,
+  "best_pnl": 1234.56,
+  "runs": 3
+ }
+]

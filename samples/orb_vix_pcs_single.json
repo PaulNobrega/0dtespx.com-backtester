@@ -1,0 +1,198 @@
+{
+  "schema_version": "1.0",
+  "strategies": [
+    {
+      "id": "orb_vix_pcs_v1",
+      "name": "ORB VIX-Filtered Short Put Credit Spread",
+      "description": "Opening-range breakout/breakdown 0DTE SPX put credit spread with VIX gate and trailing stop. Entry only after the 09:31-11:00 ET opening range is broken; VIX must be inside the configured band.",
+      "signal_type": "orb_dual_side",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": {
+          "value": "MTWRF",
+          "type": "str",
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "VIX_MIN": {
+          "value": 12.0,
+          "type": "float",
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": true, "min": 10.0, "max": 16.0, "step": 2.0 }
+        },
+        "VIX_MAX": {
+          "value": 20.0,
+          "type": "float",
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": true, "min": 18.0, "max": 26.0, "step": 2.0 }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.25,
+          "type": "float",
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": true, "min": 0.15, "max": 0.35, "step": 0.05 }
+        },
+        "LONG_PUT_METHOD": {
+          "value": "DELTA",
+          "type": "enum",
+          "options": ["DELTA", "PREMIUM", "WIDTH"],
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "LONG_PUT_VALUE": {
+          "value": 0.15,
+          "type": "float",
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 100.0,
+          "type": "float",
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": true, "values": [50.0, 75.0, 100.0] }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 200.0,
+          "type": "float",
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": true, "min": 100.0, "max": 250.0, "step": 50.0 }
+        },
+        "USE_TRAILING_STOP": {
+          "value": true,
+          "type": "bool",
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "ARM_PCT": {
+          "value": 50.0,
+          "type": "float",
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "TRAIL_PCT": {
+          "value": 40.0,
+          "type": "float",
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "SHORT_DELTA_STOP": {
+          "value": 0.55,
+          "type": "float",
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "CLOSE_SHORT_ONLY": {
+          "value": true,
+          "type": "bool",
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "ENABLE_LOWER": {
+          "value": true,
+          "type": "bool",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "ENABLE_UPPER": {
+          "value": true,
+          "type": "bool",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "MAX_VALID_TRIGGERS": {
+          "value": 2,
+          "type": "int",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "MAX_LOWER_TRIGGERS": {
+          "value": 1,
+          "type": "int",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "MAX_UPPER_TRIGGERS": {
+          "value": 1,
+          "type": "int",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "LOWER_RANGE_END": {
+          "value": "10:00",
+          "type": "time",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "LOWER_FIRST_BAR": {
+          "value": "10:05",
+          "type": "time",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "LOWER_CANDLE_CLOSE": {
+          "value": 5,
+          "type": "int",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "LOWER_PADDING_PCT": {
+          "value": 0.01,
+          "type": "float",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "LOWER_CONFIRMATION_CANDLES": {
+          "value": 2,
+          "type": "int",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "UPPER_RANGE_END": {
+          "value": "11:00",
+          "type": "time",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "UPPER_FIRST_BAR": {
+          "value": "11:05",
+          "type": "time",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "UPPER_CANDLE_CLOSE": {
+          "value": 5,
+          "type": "int",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "UPPER_PADDING_PCT": {
+          "value": 0.0,
+          "type": "float",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "UPPER_CONFIRMATION_CANDLES": {
+          "value": 1,
+          "type": "int",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "VIX_LEVEL_GATE": {
+          "value": null,
+          "type": "float_nullable",
+          "scope": "WHISPERTRADES",
+          "sweep": { "enabled": false }
+        },
+        "VIX_MOVE_GATE": {
+          "value": null,
+          "type": "float_nullable",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": { "enabled": false }
+        }
+      }
+    }
+  ]
+}

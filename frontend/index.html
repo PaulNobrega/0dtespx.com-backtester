@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0e13">
+    <title>0DTE SPX Sweep & WhisperTrades Filter Backtester</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <link rel="apple-touch-icon" href="/static/stockbotoLogo.png">
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+</head>
+<body>
+    <!-- Top Bar -->
+    <header class="top-bar">
+        <div class="container top-bar-inner">
+            <div class="brand">
+                <img src="/static/stockbotoLogo.png" alt="StockBot logo" class="brand-logo"
+                     onerror="this.style.display='none'">
+                <h1>0DTE SPX Backtester</h1>
+            </div>
+            <div class="auth-status" id="authStatus">
+                <span class="status-indicator status-disconnected" id="statusIndicator"></span>
+                <span id="authText">Not logged in</span>
+                <button class="btn btn-sm" id="loginBtn">Login</button>
+                <button class="btn btn-sm btn-secondary" id="logoutBtn" style="display:none;">Logout</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Shown only while the offline mock client is active, so synthetic
+         results can never be mistaken for platform backtests. -->
+    <div id="mockBanner" class="mock-banner" style="display:none;" role="alert">
+        <strong>Offline mock mode.</strong> Backtests are simulated and every result is
+        synthetic. Switch off <code>USE_MOCK</code>, log in to the real API, then clear
+        the database before trusting any run.
+    </div>
+
+    <main class="container">
+        <!-- Login Panel (hidden while logged in) -->
+        <section class="panel" id="loginPanel">
+            <h2>Login to 0DTE SPX API</h2>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Login</button>
+            </form>
+        </section>
+
+        <!-- Strategy Library (hidden until logged in) -->
+        <section class="panel" id="strategyPanel" style="display:none;">
+            <h2>Strategy Library</h2>
+
+            <div class="strategy-controls">
+                <button class="btn btn-primary" id="addStrategyBtn">New Strategy</button>
+                <button class="btn" id="importStrategiesBtn">Import JSON</button>
+                <button class="btn" id="exportStrategiesBtn">Export All</button>
+                <button class="btn btn-danger" id="deleteAllStrategiesBtn">Delete All</button>
+                <div class="strategy-search">
+                    <input type="text" id="strategySearch" placeholder="Search strategies...">
+                </div>
+            </div>
+
+            <div class="library-summary" id="wtSummary">
+                <div id="wtSummaryContent"></div>
+            </div>
+
+            <div class="strategy-list" id="strategyList"></div>
+        </section>
+
+        <!-- Sweep Builder: strategies + parameters -->
+        <section class="panel" id="sweepPanel" style="display:none;">
+            <h2>Sweep Builder</h2>
+
+            <div class="sweep-select-block">
+                <div class="sweep-select-header">
+                    <label>1. Select strategies to backtest</label>
+                    <div class="sweep-select-actions">
+                        <button class="btn btn-sm" id="selectAllStrategies" type="button">Select All</button>
+                        <button class="btn btn-sm" id="clearStrategySelection" type="button">Clear</button>
+                        <span class="selection-count" id="selectionCount">0 selected</span>
+                    </div>
+                </div>
+                <div class="strategy-select-list" id="strategySelectList">
+                    <p class="empty-note">Loading strategies...</p>
+                </div>
+            </div>
+
+            <form id="sweepForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="sweepName">Sweep Name</label>
+                        <input type="text" id="sweepName" name="sweepName" placeholder="e.g. VIX delta grid" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="sweepMode">Sweep Mode</label>
+                        <select id="sweepMode" name="sweepMode" required>
+                            <option value="grid">Grid Search</option>
+                            <option value="optuna">Optuna TPE</option>
+                            <option value="genetic">Genetic Algorithm</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="objectiveMetric">Objective</label>
+                        <select id="objectiveMetric" name="objectiveMetric" required>
+                            <option value="total_pnl">Total P&L</option>
+                            <option value="sharpe_ratio">Sharpe Ratio</option>
+                            <option value="win_rate">Win Rate</option>
+                            <option value="profit_factor">Profit Factor</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="objectiveDirection">Direction</label>
+                        <select id="objectiveDirection" name="objectiveDirection" required>
+                            <option value="maximize">Maximize</option>
+                            <option value="minimize">Minimize</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="budgetPct">Budget (% of combinations)</label>
+                        <input type="number" id="budgetPct" name="budgetPct" min="0.1" max="100" step="0.1" value="100">
+                    </div>
+                    <div class="form-group">
+                        <label for="concurrency">Concurrency (1-16)</label>
+                        <input type="number" id="concurrency" name="concurrency" min="1" max="16" value="4">
+                    </div>
+                </div>
+
+                <div class="sweep-ranges-block">
+                    <label>2. Sweep ranges (min / max / increment)</label>
+                    <div class="sweep-ranges" id="sweepRanges">
+                        <p class="empty-note">Select strategies with sweepable parameters to define ranges.</p>
+                    </div>
+                </div>
+
+                <div class="form-row form-row-actions">
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="overwriteExisting" name="overwriteExisting">
+                            Overwrite existing runs
+                        </label>
+                    </div>
+                    <div class="form-group total-combinations">
+                        Total combinations: <span id="totalCombinations">0</span>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg">Start Sweep</button>
+            </form>
+        </section>
+
+        <!-- Queue -->
+        <section class="panel" id="queuePanel" style="display:none;">
+            <h2>Queue</h2>
+
+            <div class="queue-controls">
+                <button class="btn" id="pauseBtn">Pause All</button>
+                <button class="btn" id="resumeBtn">Resume All</button>
+                <button class="btn btn-danger" id="cancelBtn">Cancel All</button>
+                <button class="btn btn-danger" id="deleteAllSweepsBtn">Delete Finished</button>
+            </div>
+
+            <div class="progress-container" id="progressContainer">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+
+            <div class="queue-stats" id="queueStats"></div>
+
+            <div class="sweep-list" id="sweepList"></div>
+        </section>
+
+        <!-- Results -->
+        <section class="panel" id="resultsPanel" style="display:none;">
+            <h2>Results</h2>
+
+            <div class="results-controls">
+                <button class="btn" id="exportRunsBtn">Export Runs</button>
+                <button class="btn" id="importRunsBtn">Import Runs</button>
+                <button class="btn btn-danger" id="deleteAllRunsBtn">Delete All Runs</button>
+            </div>
+
+            <div class="correlator-controls">
+                <h3>Parameter Correlator</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="xParam">X-Axis Parameter</label>
+                        <select id="xParam"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="yParam">Y-Axis Parameter</label>
+                        <select id="yParam"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="colorMetric">Color By</label>
+                        <select id="colorMetric">
+                            <option value="total_pnl">Total P&L</option>
+                            <option value="sharpe_ratio">Sharpe Ratio</option>
+                            <option value="win_rate">Win Rate</option>
+                            <option value="cagr_pct">CAGR</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="correlatorPlot"></div>
+            </div>
+
+            <div class="runs-table-container">
+                <table class="runs-table" id="runsTable">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Strategy</th>
+                            <th>Status</th>
+                            <th>Total P&L</th>
+                            <th>Win Rate</th>
+                            <th>Sharpe</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="runsTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Strategy Builder / Editor Modal -->
+    <div class="modal" id="strategyBuilderModal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="strategyBuilderTitle">New Strategy</h3>
+                <button class="modal-close" id="closeStrategyBuilderModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- novalidate: this form is saved via JS, and native validation
+                     would block submission on the inline `condition` attribute. -->
+                <form id="strategyBuilderForm" novalidate>
+                    <input type="hidden" id="sbUuid">
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="sbName">Display Name</label>
+                            <input type="text" id="sbName" required placeholder="e.g. VIX Put Credit Spread">
+                        </div>
+                        <div class="form-group">
+                            <label for="sbStrategyId">Strategy ID</label>
+                            <input type="text" id="sbStrategyId" required placeholder="orb_vix_pcs" pattern="[a-zA-Z0-9_\-]+" title="Letters, numbers, underscores, dashes only">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="sbSignalType">Entry Model (signal_type)</label>
+                            <select id="sbSignalType" required>
+                                <!-- Populated from GET /api/signals so every selectable
+                                     value has a working generator. -->
+                                <option value="time">Fixed time entry</option>
+                                <option value="orb">Opening range breakout</option>
+                            </select>
+                            <small class="field-hint">Every strategy is 0DTE SPX only.</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="sbStructure">Option Structure</label>
+                            <select id="sbStructure" required>
+                                <option value="pcs">Put credit spread</option>
+                                <option value="ccs">Call credit spread</option>
+                                <option value="ic">Iron condor</option>
+                                <option value="short_straddle">Short straddle (winged)</option>
+                                <option value="short_strangle">Short strangle</option>
+                                <option value="long_straddle">Long straddle</option>
+                                <option value="put_debit_spread">Put debit spread</option>
+                                <option value="call_debit_spread">Call debit spread</option>
+                                <option value="short_butterfly">Short butterfly (iron fly)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="param-editor-section">
+                        <h4>Parameters</h4>
+                        <!-- Two labelled sections, Entry and Exit / Risk. Each lists the
+                             parameters already in use plus its own add-parameter menu,
+                             grouped by the catalog's section names. -->
+                        <div id="paramEditor"></div>
+                    </div>
+
+                    <div class="builder-actions">
+                        <button type="button" class="btn" id="validateStrategyBtn">Validate Starlark</button>
+                        <button type="submit" class="btn btn-primary">Save Strategy</button>
+                    </div>
+                    <div id="validationResult" class="validation-result"></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Starlark Preview Modal -->
+    <div class="modal" id="starlarkModal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>Starlark Code</h3>
+                <button class="modal-close" id="closeStarlarkModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="code-tabs">
+                    <button type="button" class="code-tab active" data-code-tab="generated">Generated (0dtespx Starlark)</button>
+                    <button type="button" class="code-tab" data-code-tab="native">Native WhisperTrades-style</button>
+                </div>
+                <div class="code-toolbar">
+                    <span class="code-meta" id="starlarkMeta"></span>
+                    <button type="button" class="btn btn-sm" id="copyStarlarkBtn">Copy code</button>
+                    <a class="btn btn-sm btn-secondary" id="downloadStarlarkBtn" download="strategy.star">Download .star</a>
+                </div>
+                <pre id="starlarkCode"></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- Run Detail Modal -->
+    <div class="modal" id="runDetailModal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>Run Details</h3>
+                <button class="modal-close" id="closeRunDetailModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="runDetailContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Modal -->
+    <div class="modal" id="alertModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="alertTitle">Message</h3>
+                <button class="modal-close" id="closeAlertModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="alertMessage"></p>
+                <button type="button" class="btn btn-primary" id="alertOkBtn">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm Modal (for delete actions) -->
+    <div class="modal" id="confirmModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="confirmTitle">Confirm</h3>
+                <button class="modal-close" id="closeConfirmModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirmMessage"></p>
+                <div class="alert-modal-actions">
+                    <button type="button" class="btn btn-danger" id="confirmCancelBtn">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="confirmOkBtn">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/alert_modal.js"></script>
+    <script src="/static/js/auth_ui.js"></script>
+    <script src="/static/js/strategy_ui.js"></script>
+    <script src="/static/js/queue_ui.js"></script>
+    <script src="/static/js/results_ui.js"></script>
+    <script src="/static/js/main.js"></script>
+</body>
+</html>

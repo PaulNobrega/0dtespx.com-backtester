@@ -1,0 +1,2547 @@
+{
+  "schema_version": "1.1",
+  "generated_by": "scripts/build_sample_strategies.py",
+  "universe": "0DTE SPX options only",
+  "strategies": [
+    {
+      "id": "pcs_vix_filtered_0dte",
+      "name": "0DTE VIX-Filtered Put Credit Spread",
+      "description": "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S1 - adapted to 0DTE SPX options.",
+      "signal_type": "iv",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "pcs",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "put",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.2,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "VIX_MIN": {
+          "value": 10.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "VIX_MAX": {
+          "value": 25.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.25,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 2.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "ccs_iv_rank_breakout",
+      "name": "0DTE IV-Rank Call Credit Spread",
+      "description": "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S2 - adapted to 0DTE SPX options.",
+      "signal_type": "iv",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "ccs",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "call",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.16,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "IV_RANK_MIN": {
+          "value": 30.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "IV_RANK_MAX": {
+          "value": 90.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.4,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 2.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "orb_short_call_0dte",
+      "name": "0DTE Opening Range Breakout Short Call",
+      "description": "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md ORB - adapted to 0DTE SPX options.",
+      "signal_type": "orb",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "ccs",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "call",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.25,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_RANGE_END": {
+          "value": "10:15",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_DIRECTION": {
+          "value": "UP",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_PADDING_PCT": {
+          "value": 0.05,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_CONFIRMATION_CANDLES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.25,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 2,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "beta_weight_put_debit",
+      "name": "0DTE SPX Beta-Weight Put Debit Spread",
+      "description": "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S4 - adapted to 0DTE SPX options.",
+      "signal_type": "beta",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "put_debit_spread",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "put",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.25,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "BETA_WEIGHT_ENABLED": {
+          "value": true,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "BETA_WEIGHT_MIN": {
+          "value": 0.8,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "BETA_WEIGHT_MAX": {
+          "value": 1.2,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MOVE_FROM_OPEN": {
+          "value": 0.3,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.4,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "ccs_vix_iv_dual_filter",
+      "name": "0DTE VIX+IV Dual Filter Call Credit Spread",
+      "description": "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S5 - adapted to 0DTE SPX options.",
+      "signal_type": "iv",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "ccs",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "call",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.2,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "VIX_MAX": {
+          "value": 25.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "IV_RANK_MAX": {
+          "value": 50.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.2,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "USE_TRAILING_STOP": {
+          "value": true,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ARM_PCT": {
+          "value": 0.1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "TRAIL_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "pcs_price_vs_sma_pullback",
+      "name": "0DTE Price-vs-SMA Pullback Short Put",
+      "description": "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S6 - adapted to 0DTE SPX options.",
+      "signal_type": "trend",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "pcs",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "put",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.25,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SMA_ENABLED": {
+          "value": true,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SMA_LENGTH": {
+          "value": 20,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SMA_PRICE_MODE": {
+          "value": "PRICE_BELOW_SMA",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SMA_THRESHOLD_PCT": {
+          "value": 0.1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "VIX_MAX": {
+          "value": 30.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.25,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "ic_event_avoidance",
+      "name": "0DTE Economic-Event-Avoidance Iron Condor",
+      "description": "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S7 - adapted to 0DTE SPX options.",
+      "signal_type": "time",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "ic",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "both",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.16,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.16,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "WING_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "FOMC_AVOIDANCE_DAYS": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "CPI_AVOIDANCE_DAYS": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "NFP_AVOIDANCE_DAYS": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "OPEX_AVOIDANCE_DAYS": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_START": {
+          "value": "10:00",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_END": {
+          "value": "15:00",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.25,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "gex_short_straddle",
+      "name": "0DTE GEX Short Straddle (defined risk)",
+      "description": "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S8 - adapted to 0DTE SPX options.",
+      "signal_type": "gex",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "short_straddle",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "both",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "WING_WIDTH": {
+          "value": 25.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "GEX_ENABLED": {
+          "value": true,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "GEX_MIN": {
+          "value": 0.0,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "GEX_FROM_CALL_WALL_PCT": {
+          "value": 1.0,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "GEX_FROM_PUT_WALL_PCT": {
+          "value": 1.0,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "GEX_FROM_FLIP_PCT": {
+          "value": 0.0,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.25,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "sequential_theta_harvest",
+      "name": "0DTE Sequential Theta Harvesting",
+      "description": "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S9 - adapted to 0DTE SPX options.",
+      "signal_type": "time",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "pcs",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "put",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.25,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MINUTES_BETWEEN_POSITIONS": {
+          "value": 60,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 3,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_START": {
+          "value": "09:45",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_END": {
+          "value": "14:00",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.2,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "USE_TRAILING_STOP": {
+          "value": true,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ARM_PCT": {
+          "value": 0.2,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "TRAIL_PCT": {
+          "value": 1.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "short_strangle_0dte",
+      "name": "0DTE Short Strangle",
+      "description": "whispertrades-50-strategies.md #15 - adapted to 0DTE SPX options.",
+      "signal_type": "time",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "short_strangle",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "both",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.16,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.16,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STRANGLE_LONG_VALUE": {
+          "value": 25.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.25,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 2.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "gex_flip_regime_strangle",
+      "name": "0DTE GEX-Flip Regime Strangle",
+      "description": "whispertrades-50-strategies.md #20 - adapted to 0DTE SPX options.",
+      "signal_type": "gex",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "short_strangle",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "both",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.16,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.16,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STRANGLE_LONG_VALUE": {
+          "value": 25.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "GEX_ENABLED": {
+          "value": true,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "GEX_MIN": {
+          "value": 0.0,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "iv_diff_contango_strangle",
+      "name": "0DTE IV-Diff Contango Strangle",
+      "description": "whispertrades-50-strategies.md #16 - adapted to 0DTE SPX options.",
+      "signal_type": "iv",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "short_strangle",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "both",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.15,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.15,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STRANGLE_LONG_VALUE": {
+          "value": 25.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "VOL_MOVE_PCT": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 2.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "call_debit_ma_crossover",
+      "name": "0DTE MA-Crossover Call Debit Spread",
+      "description": "whispertrades-50-strategies.md #21 - adapted to 0DTE SPX options.",
+      "signal_type": "trend",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "call_debit_spread",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "call",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.3,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "EMA_ENABLED": {
+          "value": true,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "EMA_LENGTH": {
+          "value": 21,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "EMA_PRICE_MODE": {
+          "value": "EMA_CROSS_UP",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 1.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "put_debit_ma_crossover",
+      "name": "0DTE MA-Crossover Put Debit Spread",
+      "description": "whispertrades-50-strategies.md #22 - adapted to 0DTE SPX options.",
+      "signal_type": "trend",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "put_debit_spread",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "put",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.3,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "EMA_ENABLED": {
+          "value": true,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "EMA_LENGTH": {
+          "value": 21,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "EMA_PRICE_MODE": {
+          "value": "EMA_CROSS_DOWN",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 1.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "orb_up_call_debit",
+      "name": "0DTE ORB-Up Call Debit Spread",
+      "description": "whispertrades-50-strategies.md #23 - adapted to 0DTE SPX options.",
+      "signal_type": "orb",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "call_debit_spread",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "call",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_RANGE_END": {
+          "value": "09:45",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_DIRECTION": {
+          "value": "UP",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MOVE_FROM_TODAY_HIGH": {
+          "value": 0.3,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "orb_down_put_debit",
+      "name": "0DTE ORB-Down Put Debit Spread",
+      "description": "whispertrades-50-strategies.md #24 - adapted to 0DTE SPX options.",
+      "signal_type": "orb",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "put_debit_spread",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "put",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_RANGE_END": {
+          "value": "09:45",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_DIRECTION": {
+          "value": "DOWN",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MOVE_FROM_TODAY_LOW": {
+          "value": 0.3,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "orb_fade_credit_spread",
+      "name": "0DTE ORB Fade Credit Spread",
+      "description": "whispertrades-strategies-and-improvements.md C2 - adapted to 0DTE SPX options.",
+      "signal_type": "orb_fade",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "ccs",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "call",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.3,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_RANGE_END": {
+          "value": "10:30",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_FADE_PCT": {
+          "value": 0.3,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_FADE_BEFORE": {
+          "value": "11:00",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 1.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "long_straddle_pre_event",
+      "name": "0DTE Long Straddle Before Catalyst",
+      "description": "whispertrades-50-strategies.md #26 - adapted to 0DTE SPX options.",
+      "signal_type": "time",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "long_straddle",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "both",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_START": {
+          "value": "09:35",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_END": {
+          "value": "11:00",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 1.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "price_vs_ma_trend_debit",
+      "name": "0DTE Price-vs-MA Trend Debit Spread",
+      "description": "whispertrades-50-strategies.md #28 - adapted to 0DTE SPX options.",
+      "signal_type": "trend",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "call_debit_spread",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "call",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.4,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SMA_ENABLED": {
+          "value": true,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SMA_LENGTH": {
+          "value": 20,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SMA_PRICE_MODE": {
+          "value": "PRICE_ABOVE_SMA",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.8,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 0.4,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "index_premium_ladder",
+      "name": "0DTE Index Premium Ladder (PCS)",
+      "description": "whispertrades-50-strategies.md #37 - adapted to 0DTE SPX options.",
+      "signal_type": "time",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "pcs",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "put",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_START": {
+          "value": "09:45",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_END": {
+          "value": "11:00",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "TIME_STOP_MINUTES": {
+          "value": 45,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 2.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "gex_regime_iron_fly",
+      "name": "0DTE GEX-Regime Iron Fly",
+      "description": "whispertrades-50-strategies.md #50 - adapted to 0DTE SPX options.",
+      "signal_type": "gex",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "short_butterfly",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "both",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "WING_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "GEX_ENABLED": {
+          "value": true,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "GEX_MIN": {
+          "value": 0.0,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "GEX_FROM_CALL_WALL_PCT": {
+          "value": 1.0,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "GEX_FROM_PUT_WALL_PCT": {
+          "value": 1.0,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 2.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "orb_iron_condor",
+      "name": "0DTE ORB-Filtered Iron Condor",
+      "description": "whispertrades-50-strategies.md #41 - adapted to 0DTE SPX options.",
+      "signal_type": "orb",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "ic",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "both",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.15,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.15,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "WING_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_RANGE_END": {
+          "value": "10:00",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_DIRECTION": {
+          "value": "BOTH",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_PADDING_PCT": {
+          "value": 0.4,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_CONFIRMATION_CANDLES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.4,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 2.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "iv_regime_switcher",
+      "name": "0DTE IV-Regime Switcher (CCS)",
+      "description": "whispertrades-50-strategies.md #42 - adapted to 0DTE SPX options.",
+      "signal_type": "iv",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "ccs",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "call",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.2,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "IV_RANK_MIN": {
+          "value": 50.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 1.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "delta_targeted_ic",
+      "name": "0DTE Delta-Targeted Iron Condor",
+      "description": "whispertrades-strategies-and-improvements.md A - adapted to 0DTE SPX options.",
+      "signal_type": "time",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "ic",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "both",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.15,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.15,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "WING_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "VIX_MIN": {
+          "value": 12.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "VIX_MAX": {
+          "value": 25.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_START": {
+          "value": "09:45",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_END": {
+          "value": "11:00",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 3.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "wt_orb_pcs_35d",
+      "name": "0DTE ORB 35-Delta Put Credit Spread",
+      "description": "whispertrades_library_scored.md #16 - adapted to 0DTE SPX options.",
+      "signal_type": "orb",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "pcs",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "put",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.35,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SPREAD_WIDTH": {
+          "value": 3.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_START": {
+          "value": "11:00",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_END": {
+          "value": "11:05",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_PADDING_PCT": {
+          "value": 0.01,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ORB_CONFIRMATION_CANDLES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.25,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 1.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "wt_narrow_ic_135",
+      "name": "0DTE Narrow 1:35 PM Iron Condor",
+      "description": "whispertrades_library_scored.md #30 - adapted to 0DTE SPX options.",
+      "signal_type": "time",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "ic",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "both",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.18,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.18,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "WING_WIDTH": {
+          "value": 5.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_START": {
+          "value": "13:35",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_END": {
+          "value": "13:40",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 0.5,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 2.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    {
+      "id": "wt_ic_trail_1203",
+      "name": "0DTE Iron Condor Trail 12:03 PM",
+      "description": "samples/multi_strategy_sweep.json - adapted to 0DTE SPX options.",
+      "signal_type": "time",
+      "platform_entry_window": {
+        "start": "09:31",
+        "end": "15:59"
+      },
+      "parameters": {
+        "STRUCTURE": {
+          "value": "ic",
+          "type": "auto",
+          "scope": "NON_WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "DIRECTION": {
+          "value": "both",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.12,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.12,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "WING_WIDTH": {
+          "value": 4.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "VIX_MIN": {
+          "value": 14.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "VIX_MAX": {
+          "value": 35.0,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_START": {
+          "value": "12:03",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ENTRY_TIME_END": {
+          "value": "12:08",
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "USE_TRAILING_STOP": {
+          "value": true,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "ARM_PCT": {
+          "value": 0.55,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "TRAIL_PCT": {
+          "value": 0.55,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1,
+          "type": "auto",
+          "scope": "WHISPERTRADES",
+          "sweep": {
+            "enabled": false
+          }
+        }
+      }
+    }
+  ]
+}

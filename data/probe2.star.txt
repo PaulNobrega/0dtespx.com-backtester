@@ -1,0 +1,338 @@
+﻿# Auto-generated Starlark strategy
+# Strategy ID: probe
+# Generated: 2026-12-14T11:07:27.870909
+# DO NOT EDIT MANUALLY
+#
+# 0DTE SPX only: every leg is a same-day SPX option.
+
+# The platform places entries inside this window; the strategy never watches the clock.
+PLATFORM_ENTRY_WINDOW = {"start": "09:31", "end": "09:36"}
+
+STRUCTURE = "pcs"
+MAX_TRADES = 5
+MIN_ENTRY_GAP = 30
+ENTRY_MIN_EPOCH = 0
+
+ARM_PCT = 0.2
+ASSIGNMENT_FEE = 0.0
+BETA_WEIGHT_ENABLED = False
+BETA_WEIGHT_MAX = 1.2
+BETA_WEIGHT_MIN = 0.8
+CIC_DIRECTION = "BOTH"
+CIC_ENABLED = False
+CIC_FAST_LENGTH = 2
+CIC_SLOW_LENGTH = 4
+CLOSE_SHORT_ONLY = True
+CPI_AVOIDANCE_DAYS = 0
+DIRECTION = "put"
+DTE = 0
+DTE_MAX = 3
+DTE_MIN = 0
+DTE_MODE = "0DTE"
+EMA_ENABLED = False
+EMA_LENGTH = 21
+EMA_PRICE_MODE = "NONE"
+EMA_THRESHOLD_PCT = 0.0
+ENABLE_LOWER = False
+ENABLE_UPPER = False
+ENTRY_TIME_END = "09:36"
+ENTRY_TIME_START = "09:31"
+EXIT_METHOD = "standard"
+FEE_PER_CONTRACT = 0.8
+FOMC_AVOIDANCE_DAYS = 0
+FREQUENCY = "DAILY"
+GAP_DIR = "any"
+GAP_GATE = 0.0
+GEX_ENABLED = False
+GEX_FROM_CALL_WALL_PCT = 1.0
+GEX_FROM_FLIP_PCT = 0.0
+GEX_FROM_PUT_WALL_PCT = 1.0
+GEX_MIN = 0.0
+GRADUATED_SL = "[]"
+GRADUATED_TP = "[]"
+IV_DIFF_MIN = 0.0
+IV_RANK_MAX = 100.0
+IV_RANK_MIN = 0.0
+LONG_CALL_METHOD = "WIDTH"
+LONG_CALL_VALUE = 5.0
+LONG_PUT_METHOD = "WIDTH"
+LONG_PUT_VALUE = 5.0
+LOWER_CONFIRMATION_CANDLES = 1
+LOWER_PADDING_PCT = 0.0
+MAX_DAILY_TRADES = 5
+MAX_LOWER_TRIGGERS = 1
+MAX_MONTHLY_TRADES = 50
+MAX_SPREAD_WIDTH = 600.0
+MAX_UPPER_TRIGGERS = 1
+MAX_VALID_TRIGGERS = 2
+MAX_WEEKLY_TRADES = 15
+MINUTES_BETWEEN_POSITIONS = 30
+MOVE_FROM_CLOSE = 50.0
+MOVE_FROM_OPEN = 0.0
+MOVE_FROM_PRIOR_CLOSE = 0.0
+MOVE_FROM_PRIOR_HIGH = 0.0
+MOVE_FROM_PRIOR_LOW = 0.0
+MOVE_FROM_TODAY_LOW = 0.0
+NFP_AVOIDANCE_DAYS = 0
+OPEX_AVOIDANCE_DAYS = 0
+ORB_CANDLE_CLOSE = 0.0
+ORB_CANDLE_MINUTES = 5.0
+ORB_CONFIRMATION_CANDLES = 1
+ORB_DIRECTION = "BOTH"
+ORB_ENABLED = True
+ORB_FADE_BEFORE = "11:00"
+ORB_FADE_PCT = 40.0
+ORB_FIRST_BAR = "09:31"
+ORB_PADDING_PCT = 10.0
+ORB_RANGE_END = "09:45"
+POSITION_SIZE = 1
+PREMIUM_MAX = 50.0
+PREMIUM_MIN = 0.0
+PREMIUM_STOP = 0.0
+PROFIT_TARGET_PCT = 0.25
+RSI_ENABLED = False
+RSI_LEVEL = 50.0
+RSI_MODE = "NONE"
+RSI_PERIOD = 14
+SAME_DAY_REENTRY = False
+SHORT_CALL_DELTA = 0.022
+SHORT_DELTA_STOP = 0.5
+SHORT_PUT_DELTA = 0.2
+SLIPPAGE_ENTRY_PCT = 0.05
+SLIPPAGE_EXIT_PCT = 0.05
+SMA_ENABLED = False
+SMA_LENGTH = 10
+SMA_PRICE_MODE = "NONE"
+SMA_THRESHOLD_PCT = 0.0
+SPREAD_WIDTH = 5.0
+STOP_LOSS_PCT = 2.0
+STOP_SENSITIVITY = "AGGRESSIVE"
+STRANGLE_LONG_METHOD = "WIDTH"
+STRANGLE_LONG_VALUE = 25.0
+TIME_STOP_MINUTES = 0
+TRAILING_STOP_ENABLED = False
+TRAIL_PCT = 0.2
+TREND_DIRECTION = "both"
+UPPER_CONFIRMATION_CANDLES = 1
+UPPER_PADDING_PCT = 0.0
+USE_TRAILING_STOP = False
+VIX_LEVEL_GATE = 20.0
+VIX_MOVE_GATE = 0.0
+VIX_RANK_MAX = 100.0
+VIX_RANK_MIN = 0.0
+VOL_MOVE_PCT = 0.0
+WING_WIDTH = 5.0
+
+# Weekday mask in platform numbering (Monday=0 .. Sunday=6).
+_ALLOWED_WEEKDAYS = [0, 1, 2, 3, 4]
+# Entry-blackout dates from the backtester's economic calendar.
+_EVENT_OFF_DATES = []
+
+def _iso_weekday(iso):
+    y = int(iso[0:4])
+    m = int(iso[5:7])
+    d = int(iso[8:10])
+    t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4]
+    yy = y - 1 if m < 3 else y
+    sunday0 = (yy + yy // 4 - yy // 100 + yy // 400 + t[m - 1] + d) % 7
+    return (sunday0 + 6) % 7
+
+
+def _in_list(values, needle):
+    for v in values:
+        if v == needle:
+            return True
+    return False
+
+
+def _day_allowed(ctx):
+    iso = ctx.session_date()
+    if len(iso) != 10:
+        return False
+    if _in_list(_EVENT_OFF_DATES, iso):
+        return False
+    return _in_list(_ALLOWED_WEEKDAYS, _iso_weekday(iso))
+
+
+def _track(ctx):
+    """Reset per-day state; track today's high/low and the ORB range."""
+    d = ctx.session_date()
+    if ctx.state.get("day") != d:
+        ctx.state["day"] = d
+        ctx.state["opened"] = 0
+        ctx.state["gap_min"] = -1
+        ctx.state["closing"] = {}
+        ctx.state["armed"] = {}
+    spx = ctx.spx()
+    if spx == None:
+        return
+    hi = ctx.state.get("day_high")
+    lo = ctx.state.get("day_low")
+    if hi == None or spx > hi:
+        ctx.state["day_high"] = spx
+    if lo == None or spx < lo:
+        ctx.state["day_low"] = spx
+
+def _short_delta(trade, ctx):
+    worst = None
+    for leg in trade.legs:
+        if leg.direction != "short":
+            continue
+        o = ctx.option(leg.instrument.strike, leg.instrument.option_type)
+        if o == None or o.delta == None:
+            continue
+        d = -o.delta if o.delta < 0 else o.delta
+        if worst == None or d > worst:
+            worst = d
+    return worst
+
+
+def _close(ctx, trade, reason):
+    # WhisperTrades "close short strike only": a stop exits the short leg and
+    # leaves the long wing open as protection. "Sell abandoned long strike"
+    # liquidates that leftover wing once the short is gone.
+    ctx.log("exit", reason=reason, trade=trade.label)
+    if CLOSE_SHORT_ONLY:
+        for leg in trade.legs:
+            if leg.direction != "short":
+                continue
+            o = ctx.option(leg.instrument.strike, leg.instrument.option_type)
+            if o == None:
+                continue
+            legs = [ctx.leg(o, "buy to close", leg.quantity)]
+            ctx.stop_loss_order(trade, legs, ctx.snap_to_tick(o.mid), "debit")
+            ctx.state["st_" + trade.label] = "done"
+            return
+    ctx.close_trade(trade, reason)
+    ctx.state["st_" + trade.label] = "done"
+
+
+def _place_target(ctx, trade, price, effect):
+    if ctx.state["closing"].get(trade.label, False):
+        return
+    legs = []
+    for p in trade.legs:
+        if p.direction == "short":
+            legs.append(ctx.leg(p.instrument, "buy to close", p.quantity))
+        else:
+            legs.append(ctx.leg(p.instrument, "sell to close", p.quantity))
+    order = ctx.take_profit_order(trade, legs, price, effect)
+    if order != None:
+        ctx.state["closing"][trade.label] = True
+
+
+def build_pcs(ctx):
+    spx = ctx.spx()
+    if spx == None:
+        return None
+
+    short_put = ctx.find_strike_by_delta("put", 0.200000)
+    short_call = ctx.find_strike_by_delta("call", 0.022000)
+
+    long_put = ctx.find_strike_at("put", short_put - 5.000000, True)
+    if long_put == None:
+        return None
+    else:
+        _d = short_put - long_put
+        if ctx.cmp(_d, 600.000000) > 0:
+            long_put = ctx.find_strike_at("put", short_put - 600.000000, True)
+    if short_put == None or long_put == None:
+        return None
+    so = ctx.option(short_put, "put")
+    lo = ctx.option(long_put, "put")
+    if so == None or lo == None:
+        return None
+    credit = so.mid - lo.mid
+    if ctx.cmp(credit, 0.0) <= 0:
+        return None
+
+    return [[ctx.leg(so, "sell", 1), ctx.leg(lo, "buy", 1)], ctx.snap_to_tick(credit), "credit"]
+
+def _manage(ctx, trade):
+    # Exit method: standard
+
+    ARM_PCT = 0.200000
+    TRAIL_PCT = 0.200000
+    PROFIT_TARGET_PCT = 0.250000
+    STOP_LOSS_PCT = 2.000000
+    SHORT_DELTA_STOP = 0.500000
+    PREMIUM_STOP = 0.000000
+    if trade.status != "open":
+        return
+
+    entry = ctx.state.get(trade.label)
+    if entry == None:
+        return
+    prem = entry.get("credit")
+    if prem == None or ctx.cmp(prem, 0.0) <= 0:
+        return
+
+    cost = ctx.net_mid(trade.legs)
+    profit = prem - cost
+    # tracked as a fraction of the entry premium (debit books invert)
+    fraction = profit / prem
+    peak_key = "peak_" + trade.label
+
+    # delta stop on the largest held short leg
+    worst = _short_delta(trade, ctx)
+    if worst != None and ctx.cmp(worst, SHORT_DELTA_STOP) >= 0:
+        _close(ctx, trade, "short_delta_stop")
+        return
+
+    # fixed stop loss (fraction of entry premium)
+    if ctx.cmp(fraction, -2.000000) <= 0:
+        _close(ctx, trade, "stop_loss")
+        return
+
+    # profit target: rest one limit close until it fills
+    if not ctx.state["closing"].get(trade.label, False):
+        tick = 0.10 if ctx.cmp(prem, 3.0) >= 0 else 0.05
+        tp = ctx.snap_to_tick(prem * (1.0 - 0.250000))
+        if tp > prem - tick:
+            tp = ctx.snap_to_tick(prem - tick)
+        if tp < 0.05:
+            tp = 0.05
+        _place_target(ctx, trade, tp, "debit")
+
+def on_tick(ctx):
+    closing = ctx.state.get("closing")
+    if closing == None:
+        ctx.state["closing"] = {}
+    armed = ctx.state.get("armed")
+    if armed == None:
+        ctx.state["armed"] = {}
+    _track(ctx)
+
+    if not _day_allowed(ctx):
+        return
+
+    for t in ctx.trades():
+        if t.status == "open":
+            _manage(ctx, t)
+
+
+    if ctx.state.get("opened", 0) >= MAX_TRADES:
+        return
+
+    now_min = ctx.now().hour * 60 + ctx.now().minute
+    if ctx.state["gap_min"] >= 0 and now_min - ctx.state["gap_min"] < MIN_ENTRY_GAP:
+        return
+
+    if ctx.state.get("st_primary") != "open":
+        t = ctx.open_trade("primary", build_pcs)
+        if t != None:
+            ctx.state["st_primary"] = "open"
+            ctx.state["opened"] = ctx.state.get("opened", 0) + 1
+            ctx.state["gap_min"] = ctx.now().hour * 60 + ctx.now().minute
+
+def on_order_filled(ctx, order):
+    if order.status != "filled":
+        return
+    for t in ctx.trades():
+        if t.status == "open":
+            rec = ctx.state.get(t.label)
+            if rec == None:
+                rec = {"credit": t.entry_fill_price}
+                ctx.state[t.label] = rec
+            rec["entry_min"] = ENTRY_MIN_EPOCH - ctx.minutes_to_close()
+

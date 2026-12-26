@@ -1,353 +1,265 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
+  "generated_by": "scripts/build_sample_strategies.py",
+  "derived_from": "strategies_import.json",
+  "description": "13 canonical WhisperTrades-derived strategies with parameter sweeps in contract units (deltas as fractions, percents as whole percents). A swept short delta stays inside the strategy's SHORT_PUT_DELTA_MIN/MAX bounds (pcs_10_40_mf_am 0.05-0.11, whisper_monday_60t40_pcs 0.05-0.12), which must contain it.",
   "strategies": [
     {
-      "strategy_id": "ira_pcs_15_60_1dte",
-      "name": "IRA PCS 15/60 Delta 1DTE",
-      "description": "Iron condor with 15Δ short put and 60Δ long put, 1 day to expiration, $0.05 target premium, 200% SL, 60 delta stop.",
-      "signal_type": "time_entry",
+      "strategy_id": "sweep_pcs_10_40_mf_am",
+      "derived_from": "pcs_10_40_mf_am",
+      "name": "PCS 10/40 Delta M-F AM [sweep sample]",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_ira_bots.md",
+        "section": "### 3. IRA PCS - 10/40 M-F AM"
+      },
       "parameters": {
         "DAYS_OF_WEEK": {
-          "value": ["MON", "TUE", "WED", "THU", "FRI"],
-          "type": "array",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["MON", "TUE", "WED", "THU", "FRI"]
-          }
-        },
-        "SHORT_PUT_DELTA": {
-          "value": 15,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 10,
-            "max": 25,
-            "step": 5
-          }
-        },
-        "LONG_PUT_DELTA": {
-          "value": 60,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "min": 50,
-            "max": 70,
-            "step": 5
-          }
-        },
-        "PROFIT_TARGET_DOLLARS": {
-          "value": 0.05,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [0.05, 0.10, 0.15]
-          }
-        },
-        "STOP_LOSS_PCT": {
-          "value": 200,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 150,
-            "max": 250,
-            "step": 50
-          }
-        },
-        "SHORT_DELTA_STOP": {
-          "value": 60,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [50, 60, 70]
-          }
-        },
-        "CLOSE_SHORT_ONLY": {
-          "value": true,
-          "type": "boolean",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [true, false]
-          }
-        }
-      }
-    },
-    {
-      "strategy_id": "ira_pcs_10_40_mf_am",
-      "name": "IRA PCS 10/40 Delta M-F AM",
-      "description": "10Δ short put, 40Δ long put, morning entry 9:31-9:36 AM, 0DTE, 290% SL, 40 delta stop, trail 40% after 50% profit.",
-      "signal_type": "time_entry",
-      "parameters": {
-        "DAYS_OF_WEEK": {
-          "value": ["MON", "TUE", "WED", "THU", "FRI"],
-          "type": "array",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["MON", "TUE", "WED", "THU", "FRI"]
-          }
+          "value": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ]
         },
         "ENTRY_TIME_START": {
-          "value": "09:31",
-          "type": "string",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["09:31", "09:35", "09:40"]
-          }
+          "value": "09:31"
         },
         "ENTRY_TIME_END": {
-          "value": "09:36",
-          "type": "string",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["09:36", "09:40", "09:45"]
-          }
+          "value": "09:37"
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1
+        },
+        "STRUCTURE": {
+          "value": "pcs"
         },
         "SHORT_PUT_DELTA": {
-          "value": 10,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 0.1,
           "sweep": {
             "enabled": true,
-            "min": 8,
-            "max": 15,
-            "step": 2
+            "min": 0.06,
+            "max": 0.1,
+            "step": 0.02
           }
         },
-        "LONG_PUT_DELTA": {
-          "value": 40,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [35, 40, 45]
-          }
+        "SHORT_PUT_DELTA_MIN": {
+          "value": 0.05
+        },
+        "SHORT_PUT_DELTA_MAX": {
+          "value": 0.11
+        },
+        "LONG_PUT_METHOD": {
+          "value": "PREMIUM"
+        },
+        "LONG_PUT_VALUE": {
+          "value": 0.1
+        },
+        "MAX_SPREAD_WIDTH": {
+          "value": 300
+        },
+        "MOVE_FROM_PRIOR_CLOSE_MAX": {
+          "value": 0.0
+        },
+        "PREMIUM_STOP": {
+          "value": 0.05
         },
         "STOP_LOSS_PCT": {
-          "value": 290,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 290.0,
           "sweep": {
             "enabled": true,
-            "min": 250,
-            "max": 350,
-            "step": 50
+            "min": 250.0,
+            "max": 350.0,
+            "step": 50.0
           }
         },
         "SHORT_DELTA_STOP": {
-          "value": 40,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [35, 40, 45]
-          }
+          "value": 0.4
         },
-        "USE_TRAILING_STOP": {
-          "value": true,
-          "type": "boolean",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [true, false]
-          }
+        "STOP_SENSITIVITY": {
+          "value": "AGGRESSIVE"
         },
-        "TRAIL_AFTER_PCT": {
-          "value": 50,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [40, 50, 60]
-          }
+        "EXIT_METHOD": {
+          "value": "trailing_profit"
+        },
+        "ARM_PCT": {
+          "value": 50.0
         },
         "TRAIL_PCT": {
-          "value": 40,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [35, 40, 45]
-          }
+          "value": 40.0
+        },
+        "TRAIL_SENSITIVITY": {
+          "value": "AGGRESSIVE"
+        },
+        "CLOSE_SHORT_ONLY": {
+          "value": true
         }
-      }
+      },
+      "notes": ""
     },
     {
-      "strategy_id": "whisper_orb_pcs_35d_1100",
-      "name": "Whisper ORB PCS 35Δ 11:00 AM",
-      "description": "0DTE 35Δ short put credit spread at 11:00 AM, 3% width, 150% SL, trail 40/50, over 0.01% from today's high 9:31-11:00 filter.",
+      "strategy_id": "sweep_whisper_orb_pcs_35d_1100",
+      "derived_from": "whisper_orb_pcs_35d_1100",
+      "name": "Whisper ORB PCS 35/60\u0394 50t40 200 (11:00 AM ORB) [sweep sample]",
       "signal_type": "orb",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "## 9. 0 DTE 35\u0394 11:00 AM ORB PCS comparison",
+        "quote": "0 DTE 35/60\u0394 ORB PCS 50t40 200"
+      },
       "parameters": {
         "DAYS_OF_WEEK": {
-          "value": ["MON", "TUE", "WED", "THU", "FRI"],
-          "type": "array",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["MON", "TUE", "WED", "THU", "FRI"]
-          }
+          "value": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ]
         },
-        "ENTRY_TIME": {
-          "value": "11:00",
-          "type": "string",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "values": ["10:00", "10:30", "11:00", "11:30"]
-          }
+        "ENTRY_TIME_START": {
+          "value": "11:01"
+        },
+        "ENTRY_TIME_END": {
+          "value": "15:01"
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1
+        },
+        "STRUCTURE": {
+          "value": "pcs"
         },
         "SHORT_PUT_DELTA": {
-          "value": 35,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 0.35,
           "sweep": {
             "enabled": true,
-            "min": 25,
-            "max": 45,
-            "step": 5
+            "min": 0.25,
+            "max": 0.45,
+            "step": 0.05
           }
         },
-        "SPREAD_WIDTH_PCT": {
-          "value": 3.0,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [2.0, 3.0, 4.0]
-          }
+        "LONG_PUT_METHOD": {
+          "value": "PREMIUM"
+        },
+        "LONG_PUT_VALUE": {
+          "value": 0.05
+        },
+        "MAX_SPREAD_WIDTH": {
+          "value": 300
+        },
+        "ORB_FIRST_BAR": {
+          "value": "09:31"
+        },
+        "ORB_RANGE_END": {
+          "value": "11:00"
+        },
+        "ORB_PADDING_PCT": {
+          "value": 0.01
+        },
+        "ORB_DIRECTION": {
+          "value": "UP"
+        },
+        "ORB_CONFIRMATION_CANDLES": {
+          "value": 1
+        },
+        "ORB_CANDLE_MINUTES": {
+          "value": 1
+        },
+        "DAILY_SMA_DAYS": {
+          "value": 8
+        },
+        "DAILY_SMA_MODE": {
+          "value": "ABOVE"
+        },
+        "DAILY_SMA_PCT": {
+          "value": 0.01
+        },
+        "AVOID_FOMC": {
+          "value": true
+        },
+        "FOMC_DAYS_BEFORE": {
+          "value": 0
+        },
+        "FOMC_DAYS_AFTER": {
+          "value": 0
+        },
+        "PREMIUM_STOP": {
+          "value": 0.05
         },
         "STOP_LOSS_PCT": {
-          "value": 150,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 200.0,
           "sweep": {
             "enabled": true,
-            "min": 100,
-            "max": 200,
-            "step": 50
+            "min": 100.0,
+            "max": 200.0,
+            "step": 50.0
           }
         },
-        "USE_TRAILING_STOP": {
-          "value": true,
-          "type": "boolean",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [true, false]
-          }
+        "SHORT_DELTA_STOP": {
+          "value": 0.6
         },
-        "TRAIL_ARM_PCT": {
-          "value": 40,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [35, 40, 45]
-          }
+        "STOP_SENSITIVITY": {
+          "value": "SUPER_AGGRESSIVE"
+        },
+        "EXIT_METHOD": {
+          "value": "trailing_profit"
+        },
+        "ARM_PCT": {
+          "value": 50.0
         },
         "TRAIL_PCT": {
-          "value": 50,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [45, 50, 55]
-          }
+          "value": 40.0
         },
-        "ORB_FILTER_ENABLED": {
-          "value": true,
-          "type": "boolean",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [true, false]
-          }
-        },
-        "ORB_HIGH_PCT": {
-          "value": 0.01,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [0.005, 0.01, 0.015]
-          }
-        },
-        "ORB_TIME_START": {
-          "value": "09:31",
-          "type": "string",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["09:31"]
-          }
-        },
-        "ORB_TIME_END": {
-          "value": "11:00",
-          "type": "string",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["11:00"]
-          }
+        "TRAIL_SENSITIVITY": {
+          "value": "NEUTRAL"
         }
-      }
+      },
+      "notes": "The trailing 35-delta variant of the comparison backtest; the no-trail 35-delta variant is whisper_orb_pcs_35d_no_trail. 'Underlying 0.01% above 8-day SMA' = DAILY_SMA_DAYS 8, DAILY_SMA_MODE ABOVE, DAILY_SMA_PCT 0.01: SPX at least 0.01% above the mean of the 8 completed market-day closes before the session (bundled Cboe closes). Embeds bundled market data (private backtesting only); a session outside the bundled dates is skipped (OUTSIDE_MARKET_DATA)."
     },
     {
-      "strategy_id": "whisper_time_30pm_10d55_pcs",
-      "name": "Whisper 3:00 PM 10Δ/55Δ PCS",
-      "description": "10Δ short put, 55Δ long put, 2% width, $0.05 premium stop, 3:00 PM entry.",
-      "signal_type": "time_entry",
+      "strategy_id": "sweep_whisper_time_30pm_10d55_pcs",
+      "derived_from": "whisper_time_30pm_10d55_pcs",
+      "name": "Whisper 3:00 PM 10\u0394/55\u0394 PCS [sweep sample]",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "## 7. 0 DTE 3:00 PM 18\u0394|60\u0394 CCS 10\u0394|55\u0394 PCS",
+        "quote": "3:00 PM 10\u0394 / 55\u0394 PCS SPXW Put Credit Spread 1x contract"
+      },
       "parameters": {
         "DAYS_OF_WEEK": {
-          "value": ["MON", "TUE", "WED", "THU", "FRI"],
-          "type": "array",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["MON", "TUE", "WED", "THU", "FRI"]
-          }
+          "value": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ]
         },
-        "ENTRY_TIME": {
-          "value": "15:00",
-          "type": "string",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "values": ["14:00", "14:30", "15:00", "15:30"]
-          }
+        "ENTRY_TIME_START": {
+          "value": "15:00"
+        },
+        "ENTRY_TIME_END": {
+          "value": "15:01"
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1
+        },
+        "STRUCTURE": {
+          "value": "pcs"
         },
         "SHORT_PUT_DELTA": {
-          "value": 10,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 0.1,
           "sweep": {
             "enabled": true,
-            "min": 8,
-            "max": 15,
-            "step": 2
-          }
-        },
-        "LONG_PUT_DELTA": {
-          "value": 55,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [50, 55, 60]
+            "min": 0.08,
+            "max": 0.14,
+            "step": 0.02
           }
         },
         "SPREAD_WIDTH_PCT": {
           "value": 2.0,
-          "type": "float",
-          "scope": "WHISPERTRADES",
           "sweep": {
             "enabled": true,
             "min": 1.5,
@@ -355,768 +267,868 @@
             "step": 0.5
           }
         },
-        "STOP_LOSS_PCT": {
-          "value": 5,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [3, 5, 8]
-          }
+        "PREMIUM_STOP": {
+          "value": 0.05
+        },
+        "SHORT_DELTA_STOP": {
+          "value": 0.55
+        },
+        "STOP_SENSITIVITY": {
+          "value": "AGGRESSIVE"
         }
-      }
+      },
+      "notes": "'55\u0394' is the delta stop. No stop-loss % or profit-target % in the source."
     },
     {
-      "strategy_id": "orb_vix_pcs_sweep",
-      "name": "ORB VIX Filtered PCS Sweep",
-      "description": "Sample sweep strategy with VIX filters and parameter sweeps.",
+      "strategy_id": "sweep_orb_vix_pcs_sweep",
+      "derived_from": "orb_vix_pcs_sweep",
+      "name": "ORB VIX Filtered PCS Sweep [sweep sample]",
       "signal_type": "orb",
+      "source": {
+        "doc": null,
+        "section": null,
+        "traceable": false
+      },
       "parameters": {
         "DAYS_OF_WEEK": {
-          "value": ["MON", "TUE", "WED", "THU", "FRI"],
-          "type": "array",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["MON", "TUE", "WED", "THU", "FRI"]
-          }
+          "value": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ]
         },
-        "VIX_MIN": {
-          "value": 15,
-          "type": "float",
-          "scope": "NON_WHISPERTRADES",
+        "ENTRY_TIME_START": {
+          "value": "10:30"
+        },
+        "ENTRY_TIME_END": {
+          "value": "15:59"
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1
+        },
+        "STRUCTURE": {
+          "value": "pcs"
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.2,
           "sweep": {
             "enabled": true,
-            "min": 10,
-            "max": 25,
-            "step": 5
+            "min": 0.15,
+            "max": 0.3,
+            "step": 0.05
+          }
+        },
+        "LONG_PUT_METHOD": {
+          "value": "WIDTH"
+        },
+        "LONG_PUT_VALUE": {
+          "value": 5.0
+        },
+        "VIX_MIN": {
+          "value": 15.0,
+          "sweep": {
+            "enabled": true,
+            "min": 10.0,
+            "max": 15.0,
+            "step": 5.0
           }
         },
         "VIX_MAX": {
-          "value": 25,
-          "type": "float",
-          "scope": "NON_WHISPERTRADES",
+          "value": 25.0,
           "sweep": {
             "enabled": true,
-            "min": 20,
-            "max": 35,
-            "step": 5
+            "min": 20.0,
+            "max": 35.0,
+            "step": 5.0
           }
         },
-        "SHORT_PUT_DELTA": {
-          "value": 20,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 15,
-            "max": 30,
-            "step": 5
-          }
+        "ORB_FIRST_BAR": {
+          "value": "09:31"
+        },
+        "ORB_RANGE_END": {
+          "value": "10:30"
+        },
+        "ORB_PADDING_PCT": {
+          "value": 0.1
+        },
+        "ORB_DIRECTION": {
+          "value": "UP"
+        },
+        "ORB_CONFIRMATION_CANDLES": {
+          "value": 1
         },
         "PROFIT_TARGET_PCT": {
-          "value": 25,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 25.0,
           "sweep": {
             "enabled": true,
-            "min": 20,
-            "max": 40,
-            "step": 5
+            "min": 20.0,
+            "max": 40.0,
+            "step": 5.0
           }
         },
         "STOP_LOSS_PCT": {
-          "value": 200,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 200.0,
           "sweep": {
             "enabled": true,
-            "min": 150,
-            "max": 250,
-            "step": 50
+            "min": 150.0,
+            "max": 250.0,
+            "step": 50.0
           }
         }
-      }
+      },
+      "notes": "No source in whispertrades_docs or the specification: it was a demo sweep row in samples/multi_strategy_sweep.json ('Sample sweep strategy with VIX filters and parameter sweeps.'). Kept close to its name and old values (VIX 15-25, 20\u0394, PT 25, SL 200); the ORB values are the orb entry-model defaults, written explicitly, with ORB_DIRECTION=UP because a put credit spread is the bullish side."
     },
     {
-      "strategy_id": "ira_pcs_25_55_0dte_noon",
-      "name": "IRA PCS 25/55 Delta 0DTE Noon",
-      "description": "25Δ short put, 55Δ long put, noon entry, 0DTE, 75% SL, 50t40 trail.",
-      "signal_type": "time_entry",
+      "strategy_id": "sweep_pcs_25_55_1200",
+      "derived_from": "pcs_25_55_1200",
+      "name": "PCS 12:00 & 12:15 - 25/55 Delta 0DTE [sweep sample]",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_ira_bots.md",
+        "section": "### 4. IRA  PCS 12:00 & 12:15 - 25/55\u0394 75SL 50t40 0DTE"
+      },
       "parameters": {
         "DAYS_OF_WEEK": {
-          "value": ["MON", "TUE", "WED", "THU", "FRI"],
-          "type": "array",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["MON", "TUE", "WED", "THU", "FRI"]
-          }
-        },
-        "ENTRY_TIME": {
-          "value": "12:00",
-          "type": "string",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["11:30", "12:00", "12:30"]
-          }
-        },
-        "SHORT_PUT_DELTA": {
-          "value": 25,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 20,
-            "max": 30,
-            "step": 5
-          }
-        },
-        "LONG_PUT_DELTA": {
-          "value": 55,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [50, 55, 60]
-          }
-        },
-        "STOP_LOSS_PCT": {
-          "value": 75,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 50,
-            "max": 100,
-            "step": 25
-          }
-        },
-        "USE_TRAILING_STOP": {
-          "value": true,
-          "type": "boolean",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [true, false]
-          }
-        },
-        "TRAIL_ARM_PCT": {
-          "value": 50,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [40, 50, 60]
-          }
-        },
-        "TRAIL_PCT": {
-          "value": 40,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [35, 40, 45]
-          }
-        }
-      }
-    },
-    {
-      "strategy_id": "whisper_monday_60t40_pcs",
-      "name": "Whisper Monday 60t40 PCS",
-      "description": "Monday only, 9:31 AM entry, 10Δ short put $0.10 premium, $0.50 start profit, 290% SL, trail 40% after 60% profit, close short only.",
-      "signal_type": "time_entry",
-      "parameters": {
-        "DAYS_OF_WEEK": {
-          "value": ["MON"],
-          "type": "array",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "values": ["MON", "MON", "TUE", "MON,THU", "MON,FRI"]
-          }
+          "value": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ]
         },
         "ENTRY_TIME_START": {
-          "value": "09:31",
-          "type": "string",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["09:31", "09:35", "09:40"]
-          }
+          "value": "12:00"
+        },
+        "ENTRY_TIME_END": {
+          "value": "12:06"
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1
+        },
+        "STRUCTURE": {
+          "value": "pcs"
         },
         "SHORT_PUT_DELTA": {
-          "value": 10,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 0.25,
           "sweep": {
             "enabled": true,
-            "min": 8,
-            "max": 15,
-            "step": 2
+            "min": 0.2,
+            "max": 0.3,
+            "step": 0.05
           }
         },
-        "SHORT_PUT_PREMIUM_MIN": {
-          "value": 0.10,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [0.05, 0.10, 0.15]
-          }
+        "LONG_PUT_METHOD": {
+          "value": "PREMIUM"
         },
-        "PROFIT_TARGET_DOLLARS": {
-          "value": 0.50,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [0.40, 0.50, 0.60]
-          }
+        "LONG_PUT_VALUE": {
+          "value": 0.1
+        },
+        "MAX_SPREAD_WIDTH": {
+          "value": 300
+        },
+        "PREMIUM_STOP": {
+          "value": 0.05
         },
         "STOP_LOSS_PCT": {
-          "value": 290,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 75.0,
           "sweep": {
             "enabled": true,
-            "min": 250,
-            "max": 350,
-            "step": 50
+            "min": 50.0,
+            "max": 100.0,
+            "step": 25.0
           }
         },
-        "USE_TRAILING_STOP": {
-          "value": true,
-          "type": "boolean",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [true, false]
-          }
+        "SHORT_DELTA_STOP": {
+          "value": 0.55
         },
-        "TRAIL_ARM_PCT": {
-          "value": 60,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [50, 60, 70]
-          }
+        "STOP_SENSITIVITY": {
+          "value": "AGGRESSIVE"
+        },
+        "EXIT_METHOD": {
+          "value": "trailing_profit"
+        },
+        "ARM_PCT": {
+          "value": 50.0
         },
         "TRAIL_PCT": {
-          "value": 40,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [35, 40, 45]
-          }
+          "value": 40.0
+        },
+        "TRAIL_SENSITIVITY": {
+          "value": "AGGRESSIVE"
         },
         "CLOSE_SHORT_ONLY": {
-          "value": true,
-          "type": "boolean",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [true, false]
-          }
+          "value": true
         }
-      }
+      },
+      "notes": "The '& HH:MM' second time in the bot name is not a setting; the bot's Earliest/Latest Time of Day window is used. '55' is the delta stop, the long leg is the spread's target-premium strike."
     },
     {
-      "strategy_id": "whisper_orb_pcs_35d_no_trail",
-      "name": "Whisper ORB PCS 35Δ No Trail",
-      "description": "0DTE 35Δ short put credit spread at 11:00 AM, 3% width, 150% SL, no trailing stop.",
-      "signal_type": "orb",
+      "strategy_id": "sweep_whisper_monday_60t40_pcs",
+      "derived_from": "whisper_monday_60t40_pcs",
+      "name": "Whisper Monday 60t40 PCS [sweep sample]",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "### Variant 1: Monday 60t40 SPXW Put Credit Spread 2x contracts"
+      },
       "parameters": {
         "DAYS_OF_WEEK": {
-          "value": ["MON", "TUE", "WED", "THU", "FRI"],
-          "type": "array",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["MON", "TUE", "WED", "THU", "FRI"]
-          }
+          "value": [
+            "Monday"
+          ]
         },
-        "ENTRY_TIME": {
-          "value": "11:00",
-          "type": "string",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["10:00", "10:30", "11:00", "11:30"]
-          }
+        "ENTRY_TIME_START": {
+          "value": "09:31"
+        },
+        "ENTRY_TIME_END": {
+          "value": "09:32"
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1
+        },
+        "STRUCTURE": {
+          "value": "pcs"
         },
         "SHORT_PUT_DELTA": {
-          "value": 35,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 0.1,
           "sweep": {
             "enabled": true,
-            "min": 25,
-            "max": 45,
-            "step": 5
+            "min": 0.06,
+            "max": 0.12,
+            "step": 0.02
+          }
+        },
+        "SHORT_PUT_DELTA_MIN": {
+          "value": 0.05
+        },
+        "SHORT_PUT_DELTA_MAX": {
+          "value": 0.12
+        },
+        "LONG_PUT_METHOD": {
+          "value": "PREMIUM"
+        },
+        "LONG_PUT_VALUE": {
+          "value": 0.1
+        },
+        "MAX_SPREAD_WIDTH": {
+          "value": 300
+        },
+        "PREMIUM_MIN": {
+          "value": 0.5
+        },
+        "PREMIUM_STOP": {
+          "value": 0.05
+        },
+        "STOP_LOSS_PCT": {
+          "value": 290.0,
+          "sweep": {
+            "enabled": true,
+            "min": 250.0,
+            "max": 350.0,
+            "step": 50.0
+          }
+        },
+        "SHORT_DELTA_STOP": {
+          "value": 0.4
+        },
+        "STOP_SENSITIVITY": {
+          "value": "AGGRESSIVE"
+        },
+        "EXIT_METHOD": {
+          "value": "trailing_profit"
+        },
+        "ARM_PCT": {
+          "value": 60.0
+        },
+        "TRAIL_PCT": {
+          "value": 40.0
+        },
+        "TRAIL_SENSITIVITY": {
+          "value": "NEUTRAL"
+        },
+        "CLOSE_SHORT_ONLY": {
+          "value": true
+        }
+      },
+      "notes": "The source trades 2 contracts; the set normalises every strategy to 1 contract (POSITION_SIZE 1, conventions.not_encoded) so results compare per contract."
+    },
+    {
+      "strategy_id": "sweep_whisper_orb_pcs_35d_no_trail",
+      "derived_from": "whisper_orb_pcs_35d_no_trail",
+      "name": "Whisper ORB PCS 35\u0394 No Trail [sweep sample]",
+      "signal_type": "orb",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "## 11. 0 DTE 35\u0394 11:00 AM ORB PCS",
+        "quote": "-0.35 PUT \u0394 Put spread 3.00% from PUT strike"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": {
+          "value": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ]
+        },
+        "ENTRY_TIME_START": {
+          "value": "11:01"
+        },
+        "ENTRY_TIME_END": {
+          "value": "15:01"
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1
+        },
+        "STRUCTURE": {
+          "value": "pcs"
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.35,
+          "sweep": {
+            "enabled": true,
+            "min": 0.25,
+            "max": 0.45,
+            "step": 0.05
           }
         },
         "SPREAD_WIDTH_PCT": {
-          "value": 3.0,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [2.0, 3.0, 4.0]
-          }
+          "value": 3.0
+        },
+        "ORB_FIRST_BAR": {
+          "value": "09:31"
+        },
+        "ORB_RANGE_END": {
+          "value": "11:00"
+        },
+        "ORB_PADDING_PCT": {
+          "value": 0.01
+        },
+        "ORB_DIRECTION": {
+          "value": "UP"
+        },
+        "ORB_CONFIRMATION_CANDLES": {
+          "value": 1
+        },
+        "ORB_CANDLE_MINUTES": {
+          "value": 1
+        },
+        "DAILY_SMA_DAYS": {
+          "value": 8
+        },
+        "DAILY_SMA_MODE": {
+          "value": "ABOVE"
+        },
+        "DAILY_SMA_PCT": {
+          "value": 0.01
+        },
+        "AVOID_FOMC": {
+          "value": true
+        },
+        "FOMC_DAYS_BEFORE": {
+          "value": 0
+        },
+        "FOMC_DAYS_AFTER": {
+          "value": 0
+        },
+        "PREMIUM_STOP": {
+          "value": 0.05
         },
         "STOP_LOSS_PCT": {
-          "value": 150,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 150.0,
           "sweep": {
             "enabled": true,
-            "min": 100,
-            "max": 200,
-            "step": 50
+            "min": 100.0,
+            "max": 200.0,
+            "step": 50.0
           }
         },
-        "USE_TRAILING_STOP": {
-          "value": false,
-          "type": "boolean",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [false, true]
-          }
+        "STOP_SENSITIVITY": {
+          "value": "SUPER_AGGRESSIVE"
         }
-      }
+      },
+      "notes": "Identical to variant 3 ('35\u0394 ORB PCS [orig]') of section 9. 'Underlying 0.01% above 8-day SMA' = DAILY_SMA_DAYS 8, DAILY_SMA_MODE ABOVE, DAILY_SMA_PCT 0.01: SPX at least 0.01% above the mean of the 8 completed market-day closes before the session (bundled Cboe closes). Embeds bundled market data (private backtesting only); a session outside the bundled dates is skipped (OUTSIDE_MARKET_DATA)."
     },
     {
-      "strategy_id": "whisper_iron_condor_narrow_135pm",
-      "name": "Whisper Narrow 1:35 PM Iron Condor",
-      "description": "45Δ short put, 40Δ short call, 5-point wide iron condor at 1:35 PM, VIX < 23 filter.",
-      "signal_type": "time_entry",
+      "strategy_id": "sweep_whisper_iron_condor_narrow_135pm",
+      "derived_from": "whisper_iron_condor_narrow_135pm",
+      "name": "Whisper Narrow 1:35 PM Iron Condor [sweep sample]",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "## 4. Narrow 0 DTE 1:35 PM Iron Condor - hold to expiration"
+      },
       "parameters": {
         "DAYS_OF_WEEK": {
-          "value": ["MON", "TUE", "WED", "THU", "FRI"],
-          "type": "array",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["MON", "TUE", "WED", "THU", "FRI"]
-          }
+          "value": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ]
         },
-        "ENTRY_TIME": {
-          "value": "13:35",
-          "type": "string",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["13:00", "13:30", "14:00"]
-          }
+        "ENTRY_TIME_START": {
+          "value": "13:35"
+        },
+        "ENTRY_TIME_END": {
+          "value": "13:57"
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1
+        },
+        "STRUCTURE": {
+          "value": "ic"
         },
         "SHORT_PUT_DELTA": {
-          "value": 45,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 0.45,
           "sweep": {
             "enabled": true,
-            "min": 40,
-            "max": 50,
-            "step": 5
+            "min": 0.4,
+            "max": 0.5,
+            "step": 0.05
           }
         },
         "SHORT_CALL_DELTA": {
-          "value": 40,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 0.4,
           "sweep": {
             "enabled": true,
-            "min": 35,
-            "max": 50,
-            "step": 5
+            "min": 0.35,
+            "max": 0.5,
+            "step": 0.05
           }
         },
-        "SPREAD_WIDTH_POINTS": {
-          "value": 5.0,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [3, 5, 7]
-          }
+        "LONG_PUT_METHOD": {
+          "value": "WIDTH"
+        },
+        "LONG_PUT_VALUE": {
+          "value": 5.0
+        },
+        "LONG_CALL_METHOD": {
+          "value": "WIDTH"
+        },
+        "LONG_CALL_VALUE": {
+          "value": 5.0
         },
         "VIX_MAX": {
           "value": 23.0,
-          "type": "float",
-          "scope": "NON_WHISPERTRADES",
           "sweep": {
             "enabled": true,
-            "min": 15,
-            "max": 30,
-            "step": 3
+            "min": 15.0,
+            "max": 30.0,
+            "step": 3.0
           }
+        },
+        "IV_MAX": {
+          "value": 37.0
+        },
+        "IV_SOURCE": {
+          "value": "ATM_0DTE"
+        },
+        "DAILY_SMA_DAYS": {
+          "value": 8
+        },
+        "DAILY_SMA_MODE": {
+          "value": "ABOVE"
+        },
+        "DAILY_SMA_PCT": {
+          "value": 0.2
+        },
+        "AVOID_FOMC": {
+          "value": true
+        },
+        "FOMC_DAYS_BEFORE": {
+          "value": 0
+        },
+        "FOMC_DAYS_AFTER": {
+          "value": 0
         }
-      }
+      },
+      "unsupported": [
+        "12.00x leverage sizing: not available on the 0dtespx platform (no account equity; sizing is a fixed contract count), so 1 contract is used"
+      ],
+      "notes": "Hold to expiration: the source sets no profit target, stop or delta stop. 'Under 37.0% IV' = IV_MAX 37 with IV_SOURCE ATM_0DTE: the live 0DTE ATM IV on WhisperTrades' convention (the Black-Scholes IV of the ATM straddle mid on the calendar time to the close: about 2x the VIX on real quotes); read as the VIX it would be no tighter than VIX_MAX 23. 'Underlying 0.20% above 8-day SMA' = DAILY_SMA_DAYS 8, DAILY_SMA_MODE ABOVE, DAILY_SMA_PCT 0.2: SPX at least 0.2% above the mean of the 8 completed market-day closes before the session (bundled Cboe closes). Embeds bundled market data (private backtesting only); a session outside the bundled dates is skipped (OUTSIDE_MARKET_DATA)."
     },
     {
-      "strategy_id": "whisper_pcs_1540_vix_gate",
-      "name": "Whisper PCS 1:54 PM VIX Gate",
-      "description": "15Δ short put, 40Δ long put, 1:54 PM entry, VIX < 20 and IV rank < 20 filter.",
-      "signal_type": "time_entry",
+      "strategy_id": "sweep_whisper_pcs_1540_vix_gate",
+      "derived_from": "whisper_pcs_1540_vix_gate",
+      "name": "Whisper PCS 3:40 PM 20\u0394 15-wide 300% SL [sweep sample]",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "## 21. SPX_PutCredit_15:40_20d_15w_TPnoSL300"
+      },
       "parameters": {
         "DAYS_OF_WEEK": {
-          "value": ["MON", "TUE", "WED", "THU", "FRI"],
-          "type": "array",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["MON", "TUE", "WED", "THU", "FRI"]
-          }
+          "value": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ]
         },
-        "ENTRY_TIME": {
-          "value": "13:54",
-          "type": "string",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["13:30", "13:54", "14:15"]
-          }
+        "ENTRY_TIME_START": {
+          "value": "15:40"
         },
-        "SHORT_PUT_DELTA": {
-          "value": 15,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 10,
-            "max": 20,
-            "step": 5
-          }
+        "ENTRY_TIME_END": {
+          "value": "15:56"
         },
-        "LONG_PUT_DELTA": {
-          "value": 40,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [35, 40, 45]
-          }
+        "MAX_DAILY_TRADES": {
+          "value": 1
         },
-        "VIX_MAX": {
-          "value": 20.0,
-          "type": "float",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 15,
-            "max": 25,
-            "step": 3
-          }
-        },
-        "IV_RANK_MAX": {
-          "value": 20.0,
-          "type": "float",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [15, 20, 25]
-          }
-        }
-      }
-    },
-    {
-      "strategy_id": "whisper_benchmark_1100_pcs",
-      "name": "Whisper Benchmark 11:00 AM 18Δ/65Δ PCS",
-      "description": "Benchmark strategy: 18Δ short put, 65Δ long put at 11:00 AM.",
-      "signal_type": "time_entry",
-      "parameters": {
-        "DAYS_OF_WEEK": {
-          "value": ["MON", "TUE", "WED", "THU", "FRI"],
-          "type": "array",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["MON", "TUE", "WED", "THU", "FRI"]
-          }
-        },
-        "ENTRY_TIME": {
-          "value": "11:00",
-          "type": "string",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["10:00", "11:00", "12:00"]
-          }
+        "STRUCTURE": {
+          "value": "pcs"
         },
         "SHORT_PUT_DELTA": {
-          "value": 18,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 0.2,
           "sweep": {
             "enabled": true,
-            "min": 15,
-            "max": 25,
-            "step": 3
+            "min": 0.1,
+            "max": 0.2,
+            "step": 0.05
           }
         },
-        "LONG_PUT_DELTA": {
-          "value": 65,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [60, 65, 70]
-          }
-        }
-      }
-    },
-    {
-      "strategy_id": "mechanical_vix_range_pcs",
-      "name": "Mechanical VIX Range Filtered PCS",
-      "description": "Short put credit spread with VIX range filter (VIX min 10-25, max 15-30), delta 0.10-0.30, profit target 10-50%, stop loss 50-200%.",
-      "signal_type": "orb",
-      "parameters": {
-        "DAYS_OF_WEEK": {
-          "value": ["MON", "TUE", "WED", "THU", "FRI"],
-          "type": "array",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["MON", "TUE", "WED", "THU", "FRI"]
-          }
+        "LONG_PUT_METHOD": {
+          "value": "WIDTH"
         },
-        "VIX_MIN": {
-          "value": 15,
-          "type": "float",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 10,
-            "max": 25,
-            "step": 5
-          }
+        "LONG_PUT_VALUE": {
+          "value": 15.0
         },
-        "VIX_MAX": {
-          "value": 25,
-          "type": "float",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 15,
-            "max": 30,
-            "step": 5
-          }
+        "AVOID_FOMC": {
+          "value": true
         },
-        "SHORT_PUT_DELTA": {
-          "value": 20,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 10,
-            "max": 30,
-            "step": 5
-          }
+        "FOMC_DAYS_BEFORE": {
+          "value": 0
         },
-        "DTE": {
-          "value": 0,
-          "type": "integer",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 0,
-            "max": 7,
-            "step": 1
-          }
-        },
-        "PROFIT_TARGET_PCT": {
-          "value": 30,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 10,
-            "max": 50,
-            "step": 10
-          }
+        "FOMC_DAYS_AFTER": {
+          "value": 0
         },
         "STOP_LOSS_PCT": {
-          "value": 150,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 300.0,
           "sweep": {
             "enabled": true,
-            "min": 50,
-            "max": 200,
-            "step": 50
+            "min": 200.0,
+            "max": 400.0,
+            "step": 100.0
           }
+        },
+        "STOP_SENSITIVITY": {
+          "value": "AGGRESSIVE"
         }
-      }
+      },
+      "notes": "The id is kept for database continuity: this is the 15:40 20\u0394 15-wide put credit spread with a 300% stop and has no VIX gate. Re-derived from the source its id names (15:40). The previous name '1:54 PM VIX Gate' and its 15\u0394/40\u0394/VIX<20/IVR<20 values were a garbling of '15:40' mixed with the Monday VIX-filter variant; no source has a 1:54 PM entry."
     },
     {
-      "strategy_id": "mechanical_trailing_pcs",
-      "name": "Mechanical VIX+IV Trailing Stop PCS",
-      "description": "Call credit spread with VIX max 12-25, IV rank max 20-50, trailing stop 10-50%.",
-      "signal_type": "orb",
+      "strategy_id": "sweep_whisper_benchmark_1100_pcs",
+      "derived_from": "whisper_benchmark_1100_pcs",
+      "name": "Whisper Benchmark 11:00 AM 18\u0394/65\u0394 PCS [sweep sample]",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "### Variant 4: 11:00 AM 18\u0394 / 65\u0394 PCS SPXW Put Credit Spread 1x contract"
+      },
       "parameters": {
         "DAYS_OF_WEEK": {
-          "value": ["MON", "TUE", "WED", "THU", "FRI"],
-          "type": "array",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["MON", "TUE", "WED", "THU", "FRI"]
-          }
+          "value": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ]
         },
-        "VIX_MAX": {
-          "value": 20,
-          "type": "float",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 12,
-            "max": 25,
-            "step": 5
-          }
+        "ENTRY_TIME_START": {
+          "value": "11:00"
         },
-        "IV_RANK_MAX": {
-          "value": 30,
-          "type": "float",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 20,
-            "max": 50,
-            "step": 10
-          }
+        "ENTRY_TIME_END": {
+          "value": "11:01"
         },
-        "SHORT_CALL_DELTA": {
-          "value": 20,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 15,
-            "max": 30,
-            "step": 5
-          }
+        "MAX_DAILY_TRADES": {
+          "value": 1
         },
-        "USE_TRAILING_STOP": {
-          "value": true,
-          "type": "boolean",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [true, false]
-          }
-        },
-        "TRAIL_PCT": {
-          "value": 30,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 10,
-            "max": 50,
-            "step": 10
-          }
-        }
-      }
-    },
-    {
-      "strategy_id": "whisper_iron_condor_trail_1203",
-      "name": "Whisper Iron Condor Trail 12:03 PM",
-      "description": "51Δ short put, 51Δ short call, 2% wings, 12:03 PM entry, VIX 14-35 filter, trail 55%.",
-      "signal_type": "time_entry",
-      "parameters": {
-        "DAYS_OF_WEEK": {
-          "value": ["MON", "TUE", "WED", "THU", "FRI"],
-          "type": "array",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["MON", "TUE", "WED", "THU", "FRI"]
-          }
-        },
-        "ENTRY_TIME": {
-          "value": "12:03",
-          "type": "string",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": ["11:30", "12:00", "12:30"]
-          }
+        "STRUCTURE": {
+          "value": "pcs"
         },
         "SHORT_PUT_DELTA": {
-          "value": 51,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 0.18,
           "sweep": {
             "enabled": true,
-            "min": 45,
-            "max": 60,
-            "step": 5
-          }
-        },
-        "SHORT_CALL_DELTA": {
-          "value": 51,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": true,
-            "min": 45,
-            "max": 60,
-            "step": 5
+            "min": 0.15,
+            "max": 0.24,
+            "step": 0.03
           }
         },
         "SPREAD_WIDTH_PCT": {
-          "value": 2.0,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 2.0
+        },
+        "PREMIUM_STOP": {
+          "value": 0.05
+        },
+        "SHORT_DELTA_STOP": {
+          "value": 0.65
+        },
+        "STOP_SENSITIVITY": {
+          "value": "AGGRESSIVE"
+        }
+      },
+      "notes": "'65\u0394' is the delta stop. No stop-loss % or profit-target % in the source."
+    },
+    {
+      "strategy_id": "sweep_pcs_vix_filtered_0dte",
+      "derived_from": "pcs_vix_filtered_0dte",
+      "name": "0DTE VIX-Filtered Put Credit Spread [sweep sample]",
+      "signal_type": "iv",
+      "source": {
+        "doc": "whispertrades_docs/10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md",
+        "section": "## Strategy 1: VIX-Filtered Short Put Credit Spread"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": {
+          "value": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ]
+        },
+        "ENTRY_TIME_START": {
+          "value": "09:45"
+        },
+        "ENTRY_TIME_END": {
+          "value": "15:59"
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1
+        },
+        "STRUCTURE": {
+          "value": "pcs"
+        },
+        "SHORT_PUT_DELTA": {
+          "value": 0.2,
           "sweep": {
-            "enabled": false,
-            "values": [1.5, 2.0, 2.5]
+            "enabled": true,
+            "min": 0.1,
+            "max": 0.3,
+            "step": 0.05
           }
         },
+        "LONG_PUT_METHOD": {
+          "value": "WIDTH"
+        },
+        "LONG_PUT_VALUE": {
+          "value": 5.0
+        },
         "VIX_MIN": {
-          "value": 14.0,
-          "type": "float",
-          "scope": "NON_WHISPERTRADES",
+          "value": 10.0,
           "sweep": {
-            "enabled": false,
-            "values": [12, 14, 16]
+            "enabled": true,
+            "min": 10.0,
+            "max": 15.0,
+            "step": 5.0
           }
         },
         "VIX_MAX": {
-          "value": 35.0,
-          "type": "float",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [30, 35, 40]
-          }
-        },
-        "USE_TRAILING_STOP": {
-          "value": true,
-          "type": "boolean",
-          "scope": "WHISPERTRADES",
-          "sweep": {
-            "enabled": false,
-            "values": [true, false]
-          }
-        },
-        "TRAIL_PCT": {
-          "value": 55,
-          "type": "float",
-          "scope": "WHISPERTRADES",
+          "value": 25.0,
           "sweep": {
             "enabled": true,
-            "min": 40,
-            "max": 65,
-            "step": 5
+            "min": 20.0,
+            "max": 30.0,
+            "step": 5.0
+          }
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 25.0,
+          "sweep": {
+            "enabled": true,
+            "min": 10.0,
+            "max": 50.0,
+            "step": 10.0
+          }
+        },
+        "STOP_LOSS_PCT": {
+          "value": 200.0,
+          "sweep": {
+            "enabled": true,
+            "min": 50.0,
+            "max": 200.0,
+            "step": 50.0
           }
         }
-      }
+      },
+      "notes": "Sweep-table source (DTE 0-7 includes 0DTE): one point inside every range. The doc gives no entry time or wing; the generator's 09:45 window and a one-strike (5-point) wing are written explicitly."
+    },
+    {
+      "strategy_id": "sweep_ccs_vix_iv_dual_filter",
+      "derived_from": "ccs_vix_iv_dual_filter",
+      "name": "0DTE VIX+IV Dual Filter Call Credit Spread [sweep sample]",
+      "signal_type": "iv",
+      "source": {
+        "doc": "whispertrades_docs/10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md",
+        "section": "## Strategy 5: VIX + IV Dual Filter Call Credit Spread"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": {
+          "value": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ]
+        },
+        "ENTRY_TIME_START": {
+          "value": "09:45"
+        },
+        "ENTRY_TIME_END": {
+          "value": "15:59"
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1
+        },
+        "STRUCTURE": {
+          "value": "ccs"
+        },
+        "SHORT_CALL_DELTA": {
+          "value": 0.2,
+          "sweep": {
+            "enabled": true,
+            "min": 0.1,
+            "max": 0.3,
+            "step": 0.05
+          }
+        },
+        "LONG_CALL_METHOD": {
+          "value": "WIDTH"
+        },
+        "LONG_CALL_VALUE": {
+          "value": 5.0
+        },
+        "VIX_MIN": {
+          "value": 0.0
+        },
+        "VIX_MAX": {
+          "value": 25.0,
+          "sweep": {
+            "enabled": true,
+            "min": 13.0,
+            "max": 25.0,
+            "step": 4.0
+          }
+        },
+        "IV_MAX": {
+          "value": 50.0
+        },
+        "IV_SOURCE": {
+          "value": "ATM_0DTE"
+        },
+        "PROFIT_TARGET_PCT": {
+          "value": 20.0,
+          "sweep": {
+            "enabled": true,
+            "min": 10.0,
+            "max": 60.0,
+            "step": 10.0
+          }
+        },
+        "EXIT_METHOD": {
+          "value": "trailing_stop"
+        },
+        "TRAIL_PCT": {
+          "value": 50.0,
+          "sweep": {
+            "enabled": true,
+            "min": 10.0,
+            "max": 50.0,
+            "step": 10.0
+          }
+        }
+      },
+      "notes": "Sweep-table source; PT 20, trail 50 and IV (max) 50 are the previous values (inside the table ranges; the old IV_RANK_MAX 50 stood in for 'IV (max)'). 'IV (max)' is the option chain's IV: IV_MAX 50 with IV_SOURCE ATM_0DTE: the live 0DTE ATM IV on WhisperTrades' convention (the Black-Scholes IV of the ATM straddle mid on the calendar time to the close: about 2x the VIX on real quotes). No bundled market data. The table has a trail amount but no trigger, so EXIT_METHOD=trailing_stop and the invented ARM_PCT=10 is dropped. The source filters on a VIX maximum only, so VIX_MIN=0 turns off the iv model's default 15 floor (each bound of the default 15-35 band applies unless written). The table also sweeps 'OTM Strike Distance (%)' beside 'Delta (short call)' without saying which picks the short call; one rule picks it, so the delta is used (SHORT_CALL_OTM_PCT would replace it)."
+    },
+    {
+      "strategy_id": "sweep_lib_dadley_flytrap",
+      "derived_from": "lib_dadley_flytrap",
+      "name": "Dadley Flytrap (SIB.D0) 0 DTE Short Iron Butterfly [sweep sample]",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "## 8. Dadley Flytrap (SIB.D0) 0 DTE Short Iron Butterfly"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": {
+          "value": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ]
+        },
+        "ENTRY_TIME_START": {
+          "value": "12:03"
+        },
+        "ENTRY_TIME_END": {
+          "value": "12:41"
+        },
+        "MAX_DAILY_TRADES": {
+          "value": 1
+        },
+        "STRUCTURE": {
+          "value": "short_butterfly"
+        },
+        "CENTER_CALL_DELTA": {
+          "value": 0.51
+        },
+        "SPREAD_WIDTH_PCT": {
+          "value": 2.0,
+          "sweep": {
+            "enabled": true,
+            "min": 1.0,
+            "max": 3.0,
+            "step": 0.5
+          }
+        },
+        "VIX_MIN": {
+          "value": 14.0
+        },
+        "VIX_MAX": {
+          "value": 35.0
+        },
+        "IV_RANK_MAX": {
+          "value": 30.0
+        },
+        "MOVE_FROM_OPEN_MIN": {
+          "value": -2.0
+        },
+        "MOVE_FROM_OPEN_MAX": {
+          "value": 2.0
+        },
+        "PREMIUM_STOP": {
+          "value": 0.1
+        },
+        "EXIT_METHOD": {
+          "value": "trailing_stop"
+        },
+        "TRAIL_PCT": {
+          "value": 55.0,
+          "sweep": {
+            "enabled": true,
+            "min": 40.0,
+            "max": 65.0,
+            "step": 5.0
+          }
+        },
+        "TRAIL_SENSITIVITY": {
+          "value": "AGGRESSIVE"
+        }
+      },
+      "notes": "Wings are 2% of spot from the body on each side (SPREAD_WIDTH_PCT=2; WING_WIDTH is points and capped at 50, which cannot express ~2%). 'Trail 55% profit' has no trigger, so EXIT_METHOD=trailing_stop (un-gated). The body is the 0.51-delta call strike (CENTER_CALL_DELTA; the put and the call are sold there), and entries need SPX within -2% to +2% of the open, both ends inclusive (MOVE_FROM_OPEN_MIN / MOVE_FROM_OPEN_MAX). 'Under 30 IV Rank' = IV_RANK_MAX 30: the IV rank is a VIX proxy, (live VIX - low) / (high - low) x 100 over the 252 VIX closes before the session; WhisperTrades ranks the 0DTE chain's own IV, whose wider range selects other days. Embeds bundled market data (private backtesting only); a session outside the bundled dates is skipped (OUTSIDE_MARKET_DATA). 'Between 14.0 and 35.0 VIX' is kept as the source states it; under the proxy the rank cap (VIX 14.81-25.65 over the bundled sessions) is always below 35, so VIX_MAX never binds (validation shows this as a heads-up)."
     }
   ]
 }

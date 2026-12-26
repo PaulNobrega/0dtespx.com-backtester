@@ -1,198 +1,153 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
+  "generated_by": "scripts/build_sample_strategies.py",
+  "derived_from": "strategies_import.json",
+  "description": "The specification's starter strategy (SPX_Backtester/backtester_prompt.md) with its parameter sweeps. SHORT_PUT_DELTA is narrowed to 0.20-0.35 so every point is a valid definition (the specification's 0.15 short would sit on the 0.15-delta long wing, which validation rejects). At PROFIT_TARGET_PCT 50 the target fills by the time the 50% trailing arm is reached, so that point runs without the trail (validation reports it).",
   "strategies": [
     {
-      "id": "orb_vix_pcs_v1",
-      "name": "ORB VIX-Filtered Short Put Credit Spread",
-      "description": "Opening-range breakout/breakdown 0DTE SPX put credit spread with VIX gate and trailing stop. Entry only after the 09:31-11:00 ET opening range is broken; VIX must be inside the configured band.",
+      "strategy_id": "sample_orb_vix_pcs_v1",
+      "derived_from": "orb_vix_pcs_v1",
+      "name": "ORB VIX-Filtered Short Put Credit Spread [sample]",
       "signal_type": "orb_dual_side",
-      "platform_entry_window": {
-        "start": "09:31",
-        "end": "15:59"
+      "source": {
+        "doc": "SPX_Backtester/backtester_prompt.md",
+        "section": "### Starter Schema Example: `samples/orb_vix_pcs_single.json`",
+        "quote": "\"id\": \"orb_vix_pcs_v1\","
       },
       "parameters": {
         "DAYS_OF_WEEK": {
-          "value": "MTWRF",
-          "type": "str",
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ]
+        },
+        "ENTRY_TIME_START": {
+          "value": "09:31"
+        },
+        "ENTRY_TIME_END": {
+          "value": "15:59"
+        },
+        "STRUCTURE": {
+          "value": "pcs"
         },
         "VIX_MIN": {
           "value": 12.0,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": true, "min": 10.0, "max": 16.0, "step": 2.0 }
+          "sweep": {
+            "enabled": true,
+            "min": 10.0,
+            "max": 16.0,
+            "step": 2.0
+          }
         },
         "VIX_MAX": {
           "value": 20.0,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": true, "min": 18.0, "max": 26.0, "step": 2.0 }
+          "sweep": {
+            "enabled": true,
+            "min": 18.0,
+            "max": 26.0,
+            "step": 2.0
+          }
         },
         "SHORT_PUT_DELTA": {
           "value": 0.25,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": true, "min": 0.15, "max": 0.35, "step": 0.05 }
+          "sweep": {
+            "enabled": true,
+            "min": 0.2,
+            "max": 0.35,
+            "step": 0.05
+          }
         },
         "LONG_PUT_METHOD": {
-          "value": "DELTA",
-          "type": "enum",
-          "options": ["DELTA", "PREMIUM", "WIDTH"],
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": "DELTA"
         },
         "LONG_PUT_VALUE": {
-          "value": 0.15,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": 0.15
         },
         "PROFIT_TARGET_PCT": {
           "value": 100.0,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": true, "values": [50.0, 75.0, 100.0] }
+          "sweep": {
+            "enabled": true,
+            "values": [
+              50.0,
+              75.0,
+              100.0
+            ]
+          }
         },
         "STOP_LOSS_PCT": {
           "value": 200.0,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": true, "min": 100.0, "max": 250.0, "step": 50.0 }
+          "sweep": {
+            "enabled": true,
+            "min": 100.0,
+            "max": 250.0,
+            "step": 50.0
+          }
         },
-        "USE_TRAILING_STOP": {
-          "value": true,
-          "type": "bool",
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": false }
+        "EXIT_METHOD": {
+          "value": "trailing_profit"
         },
         "ARM_PCT": {
-          "value": 50.0,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": 50.0
         },
         "TRAIL_PCT": {
-          "value": 40.0,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": 40.0
         },
         "SHORT_DELTA_STOP": {
-          "value": 0.55,
-          "type": "float",
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": 0.55
         },
         "CLOSE_SHORT_ONLY": {
-          "value": true,
-          "type": "bool",
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": true
         },
         "ENABLE_LOWER": {
-          "value": true,
-          "type": "bool",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": true
         },
         "ENABLE_UPPER": {
-          "value": true,
-          "type": "bool",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": true
         },
         "MAX_VALID_TRIGGERS": {
-          "value": 2,
-          "type": "int",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": 2
         },
         "MAX_LOWER_TRIGGERS": {
-          "value": 1,
-          "type": "int",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": 1
         },
         "MAX_UPPER_TRIGGERS": {
-          "value": 1,
-          "type": "int",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": 1
         },
         "LOWER_RANGE_END": {
-          "value": "10:00",
-          "type": "time",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": "10:00"
         },
         "LOWER_FIRST_BAR": {
-          "value": "10:05",
-          "type": "time",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": "10:05"
         },
         "LOWER_CANDLE_CLOSE": {
-          "value": 5,
-          "type": "int",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": 5
         },
         "LOWER_PADDING_PCT": {
-          "value": 0.01,
-          "type": "float",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": 0.01
         },
         "LOWER_CONFIRMATION_CANDLES": {
-          "value": 2,
-          "type": "int",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": 2
         },
         "UPPER_RANGE_END": {
-          "value": "11:00",
-          "type": "time",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": "11:00"
         },
         "UPPER_FIRST_BAR": {
-          "value": "11:05",
-          "type": "time",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": "11:05"
         },
         "UPPER_CANDLE_CLOSE": {
-          "value": 5,
-          "type": "int",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": 5
         },
         "UPPER_PADDING_PCT": {
-          "value": 0.0,
-          "type": "float",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": 0.0
         },
         "UPPER_CONFIRMATION_CANDLES": {
-          "value": 1,
-          "type": "int",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
-        },
-        "VIX_LEVEL_GATE": {
-          "value": null,
-          "type": "float_nullable",
-          "scope": "WHISPERTRADES",
-          "sweep": { "enabled": false }
-        },
-        "VIX_MOVE_GATE": {
-          "value": null,
-          "type": "float_nullable",
-          "scope": "NON_WHISPERTRADES",
-          "sweep": { "enabled": false }
+          "value": 1
         }
-      }
+      },
+      "notes": "Specification example, values copied verbatim. X_RANGE_END closes each opening range (09:31..X_RANGE_END); X_FIRST_BAR is the earliest breakout evaluation (known-good example docs/reference/orb_dual_side_known_working.star). Legacy USE_TRAILING_STOP=true + ARM/TRAIL is written as EXIT_METHOD=trailing_profit per the contract. The example sets no MAX_DAILY_TRADES: each valid trigger opens one position, capped by MAX_VALID_TRIGGERS. STRUCTURE pcs is used by both sides as written, so the lower side sells puts on a breakdown (counter-trend); the generator reports it as a warning."
     }
   ]
 }

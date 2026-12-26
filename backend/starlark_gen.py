@@ -11,40 +11,167 @@ https://www.0dtespx.com/learn/strategy-code:
 
 Every strategy is 0DTE SPX only. ``signal_type`` selects an entry model from
 :mod:`backend.signals.entrymodels`; parameters come from the import file or
-the builder UI.
+the builder UI, already in their catalog units (``unit`` in
+:mod:`backend.param_catalog`; percents are converted with
+``percent_to_fraction`` where they are consumed, never rescaled here).
+
+The entry side (window, days, opening ranges, candles, filters) is analysed
+and emitted by :mod:`backend.signals.entry`; a definition it cannot trade as
+written raises :class:`StrategyDefinitionError` with the reason (the same
+messages ``validate_definition`` reports).
+
+Bookkeeping (correct whether or not the platform keeps ``ctx.state`` between
+sessions and whether or not it calls ``on_session_start``):
+
+* ``_reset_session`` seeds every ``ctx.state`` key the code reads; it runs
+  from ``on_session_start`` and again whenever ``ctx.session_date()`` differs
+  from the stored ``day`` (first tick / fill callback of a session).
+* ``MAX_DAILY_TRADES = N`` gives N sequential slots ``primary``,
+  ``primary_2`` .. ``primary_N`` (WhisperTrades sequential bot): slot k opens
+  only after slot k-1's trade is terminal (closed / stopped / not_filled, or
+  a CLOSE_SHORT_ONLY remainder with no short left) and
+  ``MIN_ENTRY_GAP`` minutes have passed since it finished. The finish time
+  (``slot_done[label]``) is stamped by ``_note_finished`` on the first tick
+  (or fill callback) that sees the trade finished, before any entry gate can
+  return, so a closed filter does not delay the start of the cooldown. Every
+  label is a constant at its call site; the platform's per-session label latch
+  then guarantees at most one trade per slot. The dual-range ORB instead opens
+  one position per trigger (labels ``lower``, ``lower_2`` .. / ``upper`` ..).
+* Per-position state is keyed by label: ``entries[label]`` (entry premium and
+  fill time), ``peak[label]`` (trailing), ``closing[label]`` (a resting
+  close, the SELL_ABANDONED_LONG wing sale, is working), ``refresh[label]``
+  (that close came back unfilled: place it again), ``exiting[label]`` (an
+  exit was requested), ``breach[label]`` (STOP_SENSITIVITY),
+  ``tbreach[label]`` (TRAIL_SENSITIVITY).
+* Exits (engine_parts.emit_manage) apply only what the definition sets: no
+  exit parameter is taken from a catalog default (CONTRACT section 3).
+
+Size (the platform's 24 KB limit): shared helpers are emitted once and only
+with what the strategy uses (``_wing`` carries the gap code of the wing
+methods in use, ``_bounded_strike`` only with a delta bound set, the
+breakeven search's ``_side`` / ``_ladder`` / ``_rungs`` (``_rungs`` with the
+gap code of its wings' methods only) only with SHORT_EM_RULE BREAKEVENS, ``_day_number`` once for the
+event bitmap and the bundled market data together), and dual sides whose
+builders come out identical (a winged short_strangle and an ic on the same
+settings) share one builder, which opens both sides' positions. Code with the
+BREAKEVENS pair window (``engine_parts.PAIR_WINDOW``, about 1 KB a two-sided
+builder) that is over the limit is emitted in compact form
+(:func:`compact_code`: the same program without the comments inside its
+functions, indents halved), which always has room for the window where the
+put x call loop it replaced had room; no code scores every pair. Code with the
+ATM IV gate (``ATM_IV_MARK``) that is over the limit takes the compact form too.
+
+Bundled market data (daily SMA, daily RSI, IV rank, EMA crossover;
+:mod:`backend.signals.market_data`, the active bundle at generation time) is
+embedded into the code of a definition that needs it; such code carries the
+licence line ``market_data.BUNDLED_DATA_HEADER`` in its header. A series
+that cannot be encoded (a value beyond the encoding's capacity) fails
+generation with the reason.
 """
 
 from __future__ import annotations
 
+import ast
 import hashlib
+import io
+import math
+import re
+import tokenize
+from datetime import date
 from datetime import datetime
 from typing import Any, Optional
 
-from .engine_parts import _graduated_pairs, emit_builder, emit_manage
-from .signals.economic_calendar import build_classifier, default_calendar
-from .signals.entrymodels import ENTRY_MODELS, Structure, get_model
+from .engine_parts import (
+    CENTER_DELTAS,
+    DELTA_BOUNDS,
+    NEAR_HELPER,
+    OTM_PARAMS,
+    PAIR_WINDOW_MARK,
+    ExitPlan,
+    StrategyDefinitionError,
+    center_delta,
+    delta_bounds,
+    delta_sides_used,
+    delta_sold,
+    em_rule,
+    emit_builder,
+    emit_manage,
+    emit_rearm,
+    exit_constants,
+    breakeven_helpers,
+    breakeven_methods,
+    resolve_delta,
+    resolve_exits,
+    scan_wing_sides,
+    sold_by_delta,
+    strike_rule,
+    structure_spec,
+    uses_bounded_strike,
+    uses_breakevens,
+    uses_near,
+    wing_constants,
+    wing_helper,
+    wing_methods,
+    wing_problems,
+)
+from .param_catalog import canonicalise_definition, percent_to_fraction, structure_report
+from .signals.economic_calendar import blackout_windows, build_classifier, default_calendar
+from .signals.entry import (
+    EntryPlan,
+    analyse_entry,
+    constant_values,
+    emit_dual_entry_lines,
+    emit_gate_lines,
+    emit_helpers,
+    emit_market_data,
+    emit_track_lines,
+    shape_comments,
+    shape_values,
+)
+from .signals import market_data as _md
+from .signals.entrymodels import (
+    ENTRY_MODELS,
+    MODEL_SPECIFIC_PARAMS,
+    SIGNAL_ALIASES,
+    applied_defaults,
+    canonical_structure,
+    get_model,
+    resolve_model_key,
+    structure_choices,
+)
 
 #: Kept for compatibility with callers of the previous module.
 PLATFORM_ENTRY_WINDOW = '{"start": "09:31", "end": "15:59"}'
 
-_WEEKDAY_LETTERS = {"M": 0, "T": 1, "W": 2, "R": 3, "F": 4, "S": 5, "U": 6}
+#: Kept for callers of the previous module surface (single source: entrymodels).
+_SIGNAL_ALIASES = SIGNAL_ALIASES
 
-_SIGNAL_ALIASES = {
-    "orb_vix_pcs": "orb",
-    "time_entry": "time",
-    "vix_pcs": "iv",
-    "custom": "time",
-    "": "time",
-}
+#: Most positions per day (WhisperTrades "Max Entries Per Day" allows 1-5).
+MAX_SLOTS = 5
 
-_STRUCTURE_ALIASES = {
-    "put_credit_spread": "pcs",
-    "call_credit_spread": "ccs",
-    "iron_condor": "ic",
-    "iron_butterfly": "short_butterfly",
-    "put_debit_spread": "put_debit_spread",
-    "call_debit_spread": "call_debit_spread",
-}
+#: Trade statuses after which a slot is finished.
+TERMINAL_STATUSES = ("closed", "stopped", "not_filled")
+
+#: Above this many blackout dates the list is emitted as a day bitmap.
+_DATE_LIST_LIMIT = 120
+
+#: The platform's limit on strategy source size.
+MAX_CODE_BYTES = 24 * 1024
+
+#: Marks code with the ATM IV gate (IV_SOURCE ATM_0DTE), which takes the compact form over the limit.
+ATM_IV_MARK = "def _atm_iv(ctx):"
+
+#: Widest strategy id written into the header (see :func:`_header_id`).
+_HEADER_ID_MAX = 64
+
+#: Exit settings that decide which code is emitted (the method, schedules,
+#: switches, sensitivities, clock times): shown in the header's "shape"
+#: block, which the code does not read (regenerate to change them). Every
+#: other header constant is read by the code (edit it to change the value).
+SHAPE_EXIT_CONSTANTS = frozenset({
+    "EXIT_METHOD", "GRADUATED_TP", "GRADUATED_SL", "CLOSE_SHORT_ONLY", "SELL_ABANDONED_LONG",
+    "STOP_SENSITIVITY", "TRAIL_SENSITIVITY", "EXIT_TIME", "EARLIEST_STOP_TIME", "LATEST_STOP_TIME",
+})
 
 
 # ===========================================================================
@@ -54,45 +181,78 @@ _STRUCTURE_ALIASES = {
 
 #: Parameters whose *absent* value is meaningful, so their catalog default
 #: must not be materialised over it.
-#: * ``ENTRY_TIME_START`` / ``ENTRY_TIME_END`` — the entry model owns these and
-#:   supplies its own window (the fixed-time model uses 09:45, not the catalog's
-#:   09:31 platform bound).
-#: * ``EXIT_METHOD`` — empty means "use the legacy ``USE_TRAILING_STOP`` toggle".
-#: * ``DAYS_OF_WEEK`` — the model supplies MTWRF.
 _MATERIALISE_SKIP = {
     "STRUCTURE",
-    # Timing owns the window shape; a catalog default would silently truncate
-    # the opening range before the platform is allowed to enter.
     "DAYS_OF_WEEK",
     "signal_type",
     "SIGNAL_TYPE",
     "EXIT_METHOD",
     "ENTRY_TIME_START",
     "ENTRY_TIME_END",
-    # Gate *thresholds*, not neutral values. Materialising these silently turned
-    # a plain fixed-time strategy into a VIX-band trade requiring price to be 5%
-    # off the day high, so almost every session filtered out and every backtest
-    # returned the same $0.00. A parameter stays off until the user sets it (or
-    # the entry model owning it supplies it).
+    # Gate thresholds, not neutral values: a filter stays off until the
+    # definition sets it (materialising them turned a plain fixed-time
+    # strategy into a VIX-band trade).
     "VIX_MIN",
     "VIX_MAX",
     "MOVE_FROM_TODAY_HIGH",
+    # Strike/wing selection is resolved from what the definition actually sets
+    # (engine_parts.resolve_wing / resolve_delta, with the catalog default only
+    # as the last step).
+    "SHORT_PUT_DELTA",
+    "SHORT_CALL_DELTA",
+    "LONG_PUT_METHOD",
+    "LONG_PUT_VALUE",
+    "LONG_CALL_METHOD",
+    "LONG_CALL_VALUE",
+    "SPREAD_WIDTH",
+    "SPREAD_WIDTH_PCT",
+    "WING_WIDTH",
+    "STRANGLE_LONG_METHOD",
+    "STRANGLE_LONG_VALUE",
+    "MAX_SPREAD_WIDTH",
+    # Position count / spacing: absent means one position, no cooldown.
+    "MAX_DAILY_TRADES",
+    "MINUTES_BETWEEN_POSITIONS",
+    "DIRECTION",
+    # Diagnostics only when asked for.
+    "ORB_DEBUG_LOG",
 }
 
 
-def materialise_defaults(params: dict[str, Any]) -> dict[str, Any]:
-    """Fill in catalog defaults for any strategy parameter the builder omitted.
+def _never_materialised(name: str, definition: dict[str, Any]) -> bool:
+    """Exit/risk, cost, unsupported and informational parameters are never filled in.
 
-    The strategy builder starts from the entry model's timing defaults only, so
-    a strategy saved from the UI carries just a handful of parameters. The
-    catalog is the single source of truth for everything else, so a complete
-    definition is materialised here rather than scattered through the emitters.
+    CONTRACT section 3: an exit (target, stop, delta stop, trail, timed exit,
+    close-short-only ...) applies only when the definition sets it. Cost
+    parameters are informational (the platform applies its own fill and fee
+    model); unsupported features stay at their neutral value.
+    """
+    return (name in _MATERIALISE_SKIP or definition.get("group") == "exit"
+            or definition.get("section") == "Costs" or bool(definition.get("deprecated"))
+            or definition.get("support", "strategy") != "strategy")
+
+
+def materialise_defaults(params: dict[str, Any]) -> dict[str, Any]:
+    """A definition completed with the defaults the generator works from.
+
+    The entry model's defaults come first, by the one rule every path uses
+    (:func:`backend.signals.entrymodels.applied_defaults`: the values the
+    builder UI seeds), then catalog defaults for every other strategy
+    parameter, except parameters only another entry model reads and the
+    never-filled groups of :func:`_never_materialised`.
     """
     from .param_catalog import ALL_PARAMS
 
     p = dict(params or {})
+    key = _model_key(p)
+    model = ENTRY_MODELS.get(key) if key else None
+    if model is not None:
+        p.update(applied_defaults(model, {k: v for k, v in p.items() if v is not None}))
+    own = set(model.params) if model is not None else set()
     for name, definition in ALL_PARAMS.items():
-        if name in _MATERIALISE_SKIP:
+        if _never_materialised(name, definition):
+            continue
+        if name in MODEL_SPECIFIC_PARAMS and name not in own:
             continue
         if name in p and p[name] is not None:
             continue
@@ -100,45 +260,263 @@ def materialise_defaults(params: dict[str, Any]) -> dict[str, Any]:
         if default in (None, "", [], {}):
             continue
         p[name] = default
-    # EXIT_METHOD is the single switch; rows that predate it derive it from the
-    # legacy trailing toggle so the builder and the emitted code agree.
-    if not p.get("EXIT_METHOD"):
-        p["EXIT_METHOD"] = "trailing_stop" if p.get("USE_TRAILING_STOP") else "standard"
     return p
 
 
 def generate_strategy_code(strategy_id: str, params: dict[str, Any]) -> str:
-    """Generate runnable Starlark source for one 0DTE SPX strategy."""
-    raw = materialise_defaults(params)
-    p = normalise_params({k: v for k, v in raw.items() if v is not None})
-    structure = _structure(p)
-    model = get_model(_model_key(p))
+    """Generate runnable Starlark source for one 0DTE SPX strategy.
 
-    qty = max(int(p.get("POSITION_SIZE", 1) or 1), 1)
-    put_delta = float(p.get("SHORT_PUT_DELTA", 0.20))
-    call_delta = float(p.get("SHORT_CALL_DELTA", 0.20))
+    Raises :class:`StrategyDefinitionError` (a ``ValueError``) with a readable
+    message when the definition cannot be traded as written: no or unknown
+    STRUCTURE, leg settings that contradict it (only the other side's short
+    delta, a contradicting DIRECTION), an unknown or unavailable entry model,
+    an invalid or empty window, an ORB direction the structure loses on, a
+    feature the platform cannot express, an unresolvable wing, a delta outside
+    0-1, a contradictory or likely mis-scaled exit, or a MAX_DAILY_TRADES
+    outside 1-5 -- the problems ``validate_definition`` reports. Settings
+    that only have no effect (``definition_warnings``) are left out.
 
-    sections = [
-        _header(strategy_id),
-        _constants_block(p, model, structure),
-        _day_facts_block(p),
-        _iso_weekday_block(),
-        _in_list_block(),
-        _day_allowed_block(p),
-        _track_block(p, model),
-        _ma_blocks(p),
-        _helpers_block(),
-        emit_builder(structure, p, qty, put_delta, call_delta).rstrip("\n"),
-        emit_manage(p).rstrip("\n"),
-        _tick_block(p, structure, model),
-        _order_filled_block(),
-    ]
-    code = "\n\n".join(s for s in sections if s.strip()).rstrip("\n") + "\n"
-
-    size = len(code.encode("utf-8"))
-    if size > 24 * 1024:
-        raise ValueError(f"Generated code exceeds the 24KB limit ({size} bytes)")
+    Code with the two-sided BREAKEVENS pair window (``PAIR_WINDOW``) that is
+    over the code size limit comes in compact form (:func:`compact_code`: the
+    same program, so the same picks and steps, without the comments inside its
+    functions), and is refused only if that is over too: with its comments, the
+    put x call loop the window replaced would have been over as well. So does
+    code with the ATM IV gate (``ATM_IV_MARK``, IV_SOURCE ATM_0DTE): its solve
+    adds about 2.4 KB that the approximation it replaced did not.
+    """
+    code, size = _generate(strategy_id, params)
+    if size > MAX_CODE_BYTES and (PAIR_WINDOW_MARK in code or ATM_IV_MARK in code):
+        small = compact_code(code)
+        size += len(small.encode("utf-8")) - len(code.encode("utf-8"))
+        code = small
+    if size > MAX_CODE_BYTES:
+        raise ValueError(f"Generated code exceeds the 24KB limit ({size} bytes)" + _size_breakdown(
+            code, size - MAX_CODE_BYTES))
     return code
+
+
+def _generate(strategy_id: str, params: dict[str, Any]) -> tuple[str, int]:
+    """``(code, size)`` of :func:`generate_strategy_code`, the size not yet checked."""
+    canonical = canonicalise_definition(params)
+    structure = _structure(canonical)
+    # Leg settings that contradict the structure (only the other side's delta,
+    # a DIRECTION naming the other side ...) are refused like a broken wing:
+    # the strategy would otherwise trade legs nobody configured.
+    contradictions, _ = structure_report(canonical)
+    if contradictions:
+        raise StrategyDefinitionError("; ".join(contradictions))
+    plan, fatal, _ = analyse_entry(canonical, structure)
+    if fatal or plan is None:
+        raise StrategyDefinitionError("; ".join(fatal) or "The entry side cannot be generated.")
+    p = normalise_params({k: v for k, v in materialise_defaults(canonical).items() if v is not None})
+    p["STRUCTURE"] = structure
+    structures = plan.structures or (structure,)
+    for s in structures:
+        for side in delta_sides_used(p, s):
+            # The strike actually used, visible as a module constant.
+            p["SHORT_%s_DELTA" % side.upper()] = resolve_delta(p, side)
+    problems: list[str] = []
+    for s in structures:
+        for msg in wing_problems(p, s, include_dead=False):
+            if msg not in problems:
+                problems.append(msg)
+    if problems:
+        raise StrategyDefinitionError("; ".join(problems))
+    exits = resolve_exits(p, structures[0])
+    for s in structures[1:]:
+        resolve_exits(p, s)  # fatal exit problems of the other side's structure
+    slots = 0 if plan.dual else _slot_count(p)
+    gap = 0.0 if plan.dual else _entry_gap(p)
+    for name, value in constant_values(plan).items():
+        p[name] = value
+
+    qty = _position_size(p)
+    builders = []
+    wing_done = bounded_done = mid_done = near_done = False
+    bodies: dict[str, str] = {}   # builder body -> the structure whose builder it is
+    shared: dict[str, str] = {}   # structure -> the structure whose identical builder opens it
+    # the wing methods of every builder: the one shared _wing carries their code only (and the
+    # BREAKEVENS search's helpers the code of their sides' wings only)
+    methods = set().union(*(wing_methods(p, s) for s in structures))
+    be_methods = set().union(*(breakeven_methods(p, s) for s in structures))
+    for s in structures:
+        has_wings = bool(scan_wing_sides(p, s))
+        bounded = uses_bounded_strike(p, s)
+        if uses_near(p, s) and not near_done:
+            builders.append(NEAR_HELPER.rstrip("\n"))
+            near_done = True
+        if uses_breakevens(p, s) and not mid_done:
+            builders += [h.rstrip("\n") for h in breakeven_helpers(be_methods)]
+            mid_done = True
+        if (has_wings and not wing_done) or (bounded and not bounded_done):
+            # the helpers this builder needs, each emitted once per strategy
+            from .engine_parts import BOUNDED_STRIKE_HELPER
+
+            if has_wings and not wing_done:
+                builders.append(wing_helper(methods).rstrip("\n"))
+            if bounded and not bounded_done:
+                builders.append(BOUNDED_STRIKE_HELPER.rstrip("\n"))
+        text = emit_builder(s, p, qty, with_helpers=False, premium_min=plan.premium_min,
+                            premium_max=plan.premium_max).rstrip("\n")
+        body = text.split("\n", 1)[1]
+        if body in bodies:
+            # Two dual-side structures with the same legs and price (a winged
+            # short_strangle and an ic on the same settings): one builder opens
+            # both sides' positions, as one builder already backs many labels.
+            shared[s] = bodies[body]
+            builders.append("# build_%s also opens the %s positions (the same legs and price)."
+                            % (bodies[body], s))
+        else:
+            bodies[body] = s
+            builders.append(text)
+        wing_done = wing_done or has_wings
+        bounded_done = bounded_done or bounded
+    tick = _tick_block(plan, structure, slots)
+    for s, first in shared.items():
+        tick = tick.replace(", build_%s)" % s, ", build_%s)" % first)
+
+    market = ""
+    if plan.bundled:
+        try:
+            market = emit_market_data(plan)
+        except _md.MarketDataError as exc:
+            from .signals.entry import market_data_problem_text
+
+            raise StrategyDefinitionError(
+                "The bundled market data cannot be embedded in this strategy: %s" % market_data_problem_text(exc)
+            ) from None
+    manage = emit_manage(p, exits).rstrip("\n")
+    sections = [
+        _header(strategy_id, bundled=plan.bundled),
+        _constants_block(p, plan, structures, exits, slots, gap),
+        _day_facts_block(p, day_number=plan.bundled),
+        market,
+        _RESET_PLACEHOLDER,
+        _track_block(plan),
+        emit_helpers(plan),
+        _helpers_block(exits, sequential=not plan.dual, slots=slots),
+        *builders,
+        manage,
+        emit_rearm(exits.close_short_only, "def _exit(" in manage).rstrip("\n"),
+        tick,
+        _order_filled_block(track_finished=not plan.dual and slots > 1),
+    ]
+    code = "\n\n\n".join(s.strip("\n") for s in sections if s.strip()) + "\n"
+    code = code.replace(_RESET_PLACEHOLDER, _reset_session_block(code))
+
+    # The limit is applied as if the id took its widest header form, so
+    # whether a definition fits never depends on the id it is generated
+    # under (validation generates with a short placeholder id).
+    return code, len(code.encode("utf-8")) + _HEADER_ID_MAX - len(_header_id(strategy_id))
+
+
+#: The header line of code in compact form (:func:`compact_code`).
+COMPACT_NOTE = "# Compact form, to fit the 24 KB limit: no comments inside the functions, indents halved."
+
+
+def compact_code(code: str) -> str:
+    """``code`` in compact form: the same program in fewer bytes.
+
+    Inside every function, comment lines and blank lines are left out, a comment after code is cut and
+    each indent is halved (2 spaces a level for 4); every top-level line stays as it is (the header
+    blocks, the settings, the data tables) and :data:`COMPACT_NOTE` is added to the header. Neither a
+    comment nor the width of an indent is part of a Starlark program, so the tokens (an indent's width
+    aside), the syntax tree and every step the platform counts are those of ``code``. Checked: when the
+    syntax tree differs (code this does not expect, such as a string running over lines), ``code`` comes
+    back as it is. Code in compact form comes back as it is.
+    """
+    lines = code.split("\n")
+    if COMPACT_NOTE in lines:
+        return code
+    try:
+        tree = ast.parse(code)
+        tokens = list(tokenize.generate_tokens(io.StringIO(code).readline))
+    except (SyntaxError, tokenize.TokenError):
+        return code
+    inside: set[int] = set()   # indexes of the lines after a function's def line
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            inside.update(range(node.lineno, node.end_lineno))
+    cut: dict[int, int] = {}
+    for tok in tokens:
+        row = tok.start[0] - 1
+        if tok.type == tokenize.STRING and tok.end[0] > tok.start[0] and inside.intersection(
+                range(row, tok.end[0])):
+            return code   # a string over lines inside a function: its lines hold no indents
+        if tok.type == tokenize.COMMENT and row in inside:
+            cut[row] = tok.start[1]
+    out = []
+    for i, line in enumerate(lines):
+        if i in inside:
+            line = line[:cut.get(i, len(line))].rstrip()
+            if not line:
+                continue
+            n = len(line) - len(line.lstrip(" "))
+            line = " " * (n // 2) + line[n:]
+        out.append(line)
+        if line == "# DO NOT EDIT MANUALLY":
+            out.append(COMPACT_NOTE)
+    if COMPACT_NOTE not in out:
+        out.insert(0, COMPACT_NOTE)
+    small = "\n".join(out)
+    try:
+        same = ast.dump(ast.parse(small)) == ast.dump(tree)
+    except SyntaxError:
+        same = False
+    return small if same else code
+
+
+#: The bundled market data streams of the generated code, by the filter that embeds them.
+_BUNDLED_STREAMS = (
+    (("_XF", "_XS", "_XT"), "the EMA crossover seeds", ("EMA_CROSS_FAST", "EMA_CROSS_SLOW")),
+    (("_SPX",), "the SPX closes of the daily SMA", ("DAILY_SMA_DAYS",)),
+    (("_VLO", "_VHI"), "the VIX 252-day lows / highs of the IV rank", ("IV_RANK_MIN", "IV_RANK_MAX")),
+    (("_DRSI",), "the daily RSI decisions", ("DAILY_RSI_PERIOD",)),
+)
+
+
+def _size_breakdown(code: str, over: int) -> str:
+    """``": ... over; the bundled market data takes ..."`` for a refused size (empty without bundled data)."""
+    parts = []
+    for names, what, settings in _BUNDLED_STREAMS:
+        size = sum(len(m.group(0).encode("utf-8")) + 1 for n in names
+                   for m in re.finditer(r'(?m)^%s(?:_START|_N)? = .*$' % n, code))
+        if size:
+            parts.append((size, "%s (%s) about %.1f KB" % (what, " / ".join(settings), size / 1024.0)))
+    if not parts:
+        return ", %d bytes over." % over
+    parts.sort(reverse=True)
+    return (", %d bytes over. The bundled market data takes about %.1f KB of it: %s. Turn off one of these "
+            "filters, or another feature, to fit." % (
+                over, sum(n for n, _ in parts) / 1024.0, "; ".join(t for _, t in parts)))
+
+
+def _position_size(p: dict[str, Any]) -> int:
+    """Contracts per leg (POSITION_SIZE, at least 1; the header shows this value)."""
+    return max(int(p.get("POSITION_SIZE", 1) or 1), 1)
+
+
+def _slot_count(p: dict[str, Any]) -> int:
+    raw = p.get("MAX_DAILY_TRADES", 1)
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        value = 0.0
+    if isinstance(raw, bool) or not math.isfinite(value) or value != int(value) or not 1 <= value <= MAX_SLOTS:
+        raise StrategyDefinitionError(
+            "MAX_DAILY_TRADES=%r must be a whole number from 1 to %d." % (raw, MAX_SLOTS)
+        )
+    return int(value)
+
+
+def _entry_gap(p: dict[str, Any]) -> float:
+    raw = p.get("MINUTES_BETWEEN_POSITIONS")
+    gap = 0.0 if raw is None else _fnum(raw)
+    if gap is None or isinstance(raw, bool) or not math.isfinite(gap) or gap < 0:
+        raise StrategyDefinitionError(
+            "MINUTES_BETWEEN_POSITIONS=%r must be a number of minutes >= 0." % (raw,)
+        )
+    return gap
 
 
 def calculate_code_hash(code: str) -> str:
@@ -147,18 +525,18 @@ def calculate_code_hash(code: str) -> str:
 
 
 def get_timestamp() -> str:
-    """ISO timestamp written into the header."""
-    return datetime.now().isoformat()
+    """ISO timestamp written into the header (always ``YYYY-MM-DDTHH:MM:SS``)."""
+    return datetime.now().isoformat(timespec="seconds")
 
 
 def get_signal_description(params: dict[str, Any]) -> str:
     """Human-readable summary of entry model + structure."""
     p = {k: v for k, v in (params or {}).items() if v is not None}
-    try:
-        label = get_model(_model_key(p)).label
-        structure = _structure(p)
-    except KeyError:
-        return "fixed-time entry"
+    key = _model_key(p)
+    if key is None:
+        return "unknown entry model"
+    label = get_model(key).label
+    structure = canonical_structure(p.get("STRUCTURE")) or "no structure"
     direction = str(p.get("DIRECTION", "both")).lower()
     if direction in ("put", "call"):
         label += f" ({direction}s)"
@@ -170,132 +548,39 @@ def get_signal_description(params: dict[str, Any]) -> str:
 # ===========================================================================
 
 
-def _header(strategy_id: str) -> str:
-    return "\n".join(
-        [
-            "# Auto-generated Starlark strategy",
-            f"# Strategy ID: {strategy_id}",
-            f"# Generated: {get_timestamp()}",
-            "# DO NOT EDIT MANUALLY",
-            "#",
-            "# 0DTE SPX only: every leg is a same-day SPX option.",
-        ]
-    )
+_HEADER_ID_SAFE = re.compile(r"[^A-Za-z0-9_.:-]")
 
 
-def _orb_window_end(p: dict[str, Any], model) -> str:
-    """The fixed window over which the opening range is measured."""
+def _header_id(strategy_id: Any) -> str:
+    """The strategy id as written in the header comment: one line, at most ``_HEADER_ID_MAX`` chars.
 
-    # The range must stop being extended once its window closes: a range that
-    # keeps following price turns orb_high into today's high, so the breakout
-    # test (spx > orb_high) can never be true and the strategy never trades.
-    return _platform_clock(str(p.get("ORB_TIME_END") or p.get("ORB_RANGE_END") or "10:30"), "10:30")
-
-def _clock_minutes(hhmm: str) -> int:
-    """Minutes since midnight for a zero-padded HH:MM."""
-    try:
-        h, m = hhmm.split(":")
-        return int(h) * 60 + int(m)
-    except (ValueError, AttributeError):
-        return -1
-
-def _platform_clock(value: Any, default: str) -> str:
-    """Render an entry-window time as the platform's zero-padded 24-hour HH:MM.
-
-    WhisperTrades docs write afternoon times in 12-hour form ("3:56 PM" as
-    "03:56"). The platform requires 09:31-15:59 ET, so pre-09:00 values are
-    afternoon times and gain 12 hours ("03:56" -> "15:56").
+    Characters outside ``[A-Za-z0-9_.:-]`` become ``_`` (a newline in an id
+    must not end the comment); a longer id keeps its first characters plus a
+    hash of the whole id, so distinct ids stay distinct.
     """
-    text = str(value or "").strip()
-    parts = text.split(":")
-    if len(parts) == 2:
-        try:
-            hour = int(parts[0])
-            minute = int(parts[1])
-        except ValueError:
-            hour = minute = -1
-        if 0 <= minute < 60 and 0 <= hour < 24:
-            if hour < 9:
-                hour += 12
-            # The platform window opens at 09:31, so a requested start at or
-            # before then is clamped instead of rejected (a 09:30 "market open"
-            # row would otherwise fail validation with no way to fix it).
-            if (hour, minute) < (9, 31):
-                return "09:31"
-            return f"{hour:02d}:{minute:02d}"
-    return default
+    text = _HEADER_ID_SAFE.sub("_", str(strategy_id))
+    if len(text) <= _HEADER_ID_MAX:
+        return text
+    digest = hashlib.sha256(str(strategy_id).encode("utf-8")).hexdigest()[:8]
+    return text[: _HEADER_ID_MAX - 9] + "~" + digest
 
 
-def _entry_window(p: dict[str, Any], model) -> tuple[str, str]:
-    start = p.get("ENTRY_TIME_START")
-    end = p.get("ENTRY_TIME_END")
-    if start is None and p.get("ENTRY_TIME"):
-        start = str(p["ENTRY_TIME"])
-    if start is None:
-        start = model.defaults.get("ENTRY_TIME_START", "09:45")
-    if end is None:
-        end = model.defaults.get("ENTRY_TIME_END", "15:59")
-    return _platform_clock(start, "09:31"), _platform_clock(end, "15:59")
-
-
-def _as_day_letters(value: Any) -> str:
-    if isinstance(value, (list, tuple)):
-        mapping = {
-            "MON": "M", "TUE": "T", "WED": "W", "THU": "R", "FRI": "F",
-            "SAT": "S", "SUN": "U",
-        }
-        out = ""
-        for item in value:
-            key = str(item).strip().upper()[:3]
-            if key in mapping:
-                out += mapping[key]
-        return out or "MTWRF"
-    text = str(value or "MTWRF").strip().upper()
-    return text or "MTWRF"
-
-
-def _platform_days(p: dict[str, Any], model) -> tuple[int, ...]:
-    letters = _as_day_letters(p.get("DAYS_OF_WEEK", model.defaults.get("DAYS_OF_WEEK", "MTWRF")))
-    seen = sorted({_WEEKDAY_LETTERS[c] for c in letters if c in _WEEKDAY_LETTERS})
-    return tuple(seen) or (0, 1, 2, 3, 4)
-
-
-def _platform_default_window() -> str:
-    # Full platform session window; the strategy's own gates decide the moment.
-    return '{"start": "09:31", "end": "15:59"}'
-
-
-def _entry_epoch_minutes(p: dict[str, Any]) -> int:
-    """Session-close epoch constant used by time-based exits (0 disables them).
-
-    ``on_order_filled`` stamps ``entry_min`` as minutes since this epoch, and
-    ``ctx.minutes_to_close()`` counts down from it, so ``minutes since entry =
-    ENTRY_MIN_EPOCH - now_min - ctx.minutes_to_close()``. Only emit when a
-    time-based exit or schedule is configured; otherwise the platform has no
-    clock source in generated code and the feature would silently never fire.
-    """
-    exit_method = str(p.get("EXIT_METHOD", "") or "").strip().lower()
-    schedules_time_based = any(
-        _graduated_pairs(p.get(name))
-        for name in ("GRADUATED_TP", "GRADUATED_SL")
-    )
-    if not schedules_time_based and int(p.get("TIME_STOP_MINUTES", 0) or 0) <= 0:
-        return 0
-    if exit_method in ("graduated_tp", "graduated_sl", "standard"):
-        pass
-    elif exit_method in ("trailing_profit", "trailing_stop"):
-        return 0  # time-based trailing params are not part of the model
-    raw = p.get("ENTRY_MIN_EPOCH")
-    if raw is None:
-        raw = p.get("ENTRY_MIN_EPOCH_CLOSE")
-    try:
-        return int(float(raw))
-    except (TypeError, ValueError):
-        return 0
+def _header(strategy_id: str, bundled: bool = False) -> str:
+    lines = [
+        "# Auto-generated Starlark strategy",
+        f"# Strategy ID: {_header_id(strategy_id)}",
+        f"# Generated: {get_timestamp()}",
+        "# DO NOT EDIT MANUALLY",
+        "#",
+        "# 0DTE SPX only: every leg is a same-day SPX option.",
+    ]
+    if bundled:
+        lines.append(_md.BUNDLED_DATA_HEADER)
+    return "\n".join(lines)
 
 
 def _lit(value: Any) -> str:
-    """Render a Python value as a Starlark literal, never as ``None``."""
+    """Render a Python value as a Starlark literal."""
     if value is None:
         return "None"
     if isinstance(value, bool):
@@ -313,39 +598,69 @@ def _lit(value: Any) -> str:
     return "None"
 
 
-#: Parameters that are used structurally or by helper functions rather than as
-#: standalone gates; still emitted so sweeps can vary them.
-_EMIT_SKIP = {"DAYS_OF_WEEK", "SELL_ABANDONED_LONG"}
-
-
-def _constants_block(p: dict[str, Any], model, structure: str) -> str:
-    start, end = _entry_window(p, model)
-    days = _platform_days(p, model)
+def _constants_block(p: dict[str, Any], plan: EntryPlan, structures: tuple[str, ...],
+                     exits: Optional[ExitPlan], slots: int, gap: float) -> str:
+    start, end = plan.platform_window
     window = '{"start": "%s", "end": "%s"' % (start, end)
-    if days != (0, 1, 2, 3, 4):
+    if plan.weekdays != (0, 1, 2, 3, 4):
         # Platform weekday numbers are Monday=0 .. Sunday=6.
-        window += ', "days": [%s]' % ", ".join(str(d) for d in days)
+        window += ', "days": [%s]' % ", ".join(str(d) for d in plan.weekdays)
     window += "}"
-
-    lines = [
-        "# The platform places entries inside this window; the strategy never watches the clock.",
-        "PLATFORM_ENTRY_WINDOW = " + window,
-        "",
-        'STRUCTURE = "%s"' % structure,
-        "MAX_TRADES = %d" % max(int(p.get("MAX_DAILY_TRADES", 1) or 1), 1),
-    ]
-    if p.get("MINUTES_BETWEEN_POSITIONS"):
-        lines.append("MIN_ENTRY_GAP = %d" % int(p["MINUTES_BETWEEN_POSITIONS"]))
-    # Minutes-to-close epoch the entry fill is timestamped against (see
-    # _entry_epoch_minutes); always emitted because on_order_filled reads it.
-    lines.append("ENTRY_MIN_EPOCH = %d" % _entry_epoch_minutes(p))
-    lines.append("")
-
-    for name in sorted(k for k in p if k not in _EMIT_SKIP):
-        const = name.upper()
-        if const in ("SIGNAL_TYPE", "STRUCTURE", "ENTRY_MIN_EPOCH"):
-            continue
-        lines.append("%s = %s" % (const, _lit(p[name])))
+    if plan.tracks_session:
+        lines = ["# The platform places entries inside this window; it opens at 09:31 to track the",
+                 "# session from its first tick, and on_tick checks %s-%s (end exclusive)." % plan.window_text]
+    else:
+        lines = ["# The platform places entries inside this window."]
+    lines += ["PLATFORM_ENTRY_WINDOW = " + window, ""]
+    exit_shown = exit_constants(p, exits) if exits is not None else {}
+    # 1. shape: what decides which code is emitted (not read back)
+    lines += ["# Code shape (not read by it): regenerate to change.",
+              'STRUCTURE = "%s"' % p["STRUCTURE"]]
+    for side in plan.dual:
+        lines.append('%s_STRUCTURE = "%s"' % (side.name.upper(), side.structure))
+    if slots > 1:
+        lines += ["# Sequential positions per day (labels primary, primary_2 ..).", "MAX_TRADES = %d" % slots]
+    elif slots:
+        # (one position per day: no cooldown, MINUTES_BETWEEN_POSITIONS has no effect)
+        lines += ["# One position per day (label primary).", "MAX_TRADES = 1"]
+    lines += ["%s = %s" % (name, _lit(value)) for name, value in sorted(exit_shown.items())
+              if name in SHAPE_EXIT_CONSTANTS]
+    shape = dict(shape_values(plan))
+    if any(strike_rule(p, s, side) == "em" for s in structures for side in sold_by_delta(s)):
+        shape["SHORT_EM_RULE"] = em_rule(p)
+    lines += shape_comments(plan)
+    lines += ["%s = %s" % (name, _lit(value)) for name, value in sorted(shape.items())]
+    lines.append("_TERMINAL = [%s]" % ", ".join('"%s"' % t for t in TERMINAL_STATUSES))
+    # 2. live: values the code reads
+    lines += ["", "# Settings in effect (catalog units): edit to change."]
+    if slots > 1:
+        lines += ["# Cooldown in minutes after a position is finished before the next may open.",
+                  "MIN_ENTRY_GAP = %s" % (int(gap) if gap == int(gap) else repr(gap))]
+    shown: dict[str, Any] = {"POSITION_SIZE": _position_size(p)}
+    for s in structures:
+        for side in delta_sides_used(p, s):
+            name = "SHORT_%s_DELTA" % side.upper()
+            shown[name] = p[name]
+        for side in delta_sold(p, s):
+            for name, value in zip(DELTA_BOUNDS[side], delta_bounds(p, side)):
+                if value is not None:
+                    shown[name] = value
+        for side in sold_by_delta(s):
+            rule = strike_rule(p, s, side)
+            if rule != "delta":
+                name = "SHORT_EM_PCT" if rule == "em" else OTM_PARAMS[side]
+                shown[name] = _fnum(p.get(name))
+        center = center_delta(p) if structure_spec(s).family == "fly" else None
+        if center is not None:
+            shown[CENTER_DELTAS[center[0]]] = center[1]
+        shown.update(wing_constants(p, s))
+    shown.update(constant_values(plan))
+    if plan.premium_min is not None:
+        shown["PREMIUM_MIN"] = plan.premium_min
+    if plan.premium_max is not None:
+        shown["PREMIUM_MAX"] = plan.premium_max
+    shown.update({k: v for k, v in exit_shown.items() if k not in SHAPE_EXIT_CONSTANTS})
+    lines += ["%s = %s" % (name, _lit(value)) for name, value in sorted(shown.items())]
     return "\n".join(lines)
 
 
@@ -354,48 +669,92 @@ def _constants_block(p: dict[str, Any], model, structure: str) -> str:
 # ===========================================================================
 
 
+def _calendar_policy(p: dict[str, Any]) -> str:
+    """OUTSIDE_EVENT_CALENDAR: what a session outside the bundled event dates does."""
+    raw = p.get("OUTSIDE_EVENT_CALENDAR")
+    policy = "SKIP_SESSION" if raw is None or str(raw).strip() == "" else str(raw).strip().upper()
+    if policy not in ("SKIP_SESSION", "TRADE"):
+        raise StrategyDefinitionError("OUTSIDE_EVENT_CALENDAR=%r must be SKIP_SESSION or TRADE." % (raw,))
+    return policy
+
+
 def _build_classifier(p: dict[str, Any]):
-    def window(name: str) -> int:
-        try:
-            return int(p.get(name, 0) or 0)
-        except (TypeError, ValueError):
-            return 0
-
-    fomc = window("FOMC_AVOIDANCE_DAYS")
-    cpi = window("CPI_AVOIDANCE_DAYS")
-    nfp = window("NFP_AVOIDANCE_DAYS")
-    return build_classifier(
-        days_of_week=_as_day_letters(p.get("DAYS_OF_WEEK", "MTWRF")),
-        calendar=default_calendar(),
-        fomc_before=fomc,
-        fomc_after=fomc,
-        cpi_before=cpi,
-        cpi_after=cpi,
-        nfp_before=nfp,
-        nfp_after=nfp,
-        opex_off=bool(window("OPEX_AVOIDANCE_DAYS")),
-    )
+    # FOMC / CPI / NFP windows: the symmetric *_AVOIDANCE_DAYS, or the
+    # WhisperTrades form AVOID_<EVENT> with <EVENT>_DAYS_BEFORE / _AFTER (0 / 0 =
+    # the event day only); see economic_calendar.blackout_windows.
+    windows, opex, fatal, _ = blackout_windows(p)
+    if fatal:
+        raise StrategyDefinitionError("; ".join(fatal))
+    try:
+        return build_classifier(
+            days_of_week=p.get("DAYS_OF_WEEK", "MTWRF"),
+            calendar=default_calendar(),
+            events=windows,
+            opex_off=opex,
+            trade_outside_coverage=_calendar_policy(p) == "TRADE",
+        )
+    except ValueError as exc:
+        raise StrategyDefinitionError(str(exc)) from None
 
 
-def _day_facts_block(p: dict[str, Any]) -> str:
+def _day_number(day: date) -> int:
+    """Same arithmetic as the emitted ``_day_number`` (days from a fixed epoch)."""
+    y, m = (day.year - 1, day.month + 12) if day.month < 3 else (day.year, day.month)
+    return 365 * y + y // 4 - y // 100 + y // 400 + (153 * (m - 3) + 2) // 5 + day.day
+
+
+def _off_bitmap(off: list[str]) -> tuple[int, str]:
+    """``(base, digits)``: the blackout sessions ``off`` as a compact weekday bitmap.
+
+    Weekday ``i`` counted from the Monday ``base`` (a ``_day_number``) is
+    ``k = _day_number(day) - base`` -> ``i = k // 7 * 5 + k % 7`` (weekends
+    are skipped: they never trade). Digit ``i // 3`` holds days ``i``,
+    ``i + 1``, ``i + 2`` as the octal bits 1, 2, 4, so the emitted decoder
+    needs only ``int()`` of a digit and integer arithmetic.
+    """
+    first = date.fromisoformat(off[0])
+    base = _day_number(first) - first.weekday()
+    weekdays: set[int] = set()
+    for iso in off:
+        k = _day_number(date.fromisoformat(iso)) - base
+        if k % 7 < 5:
+            weekdays.add(k // 7 * 5 + k % 7)
+    digits = [0] * (max(weekdays) // 3 + 1)
+    for i in weekdays:
+        digits[i // 3] += (1, 2, 4)[i % 3]
+    return base, "".join(str(d) for d in digits)
+
+
+def _day_facts_block(p: dict[str, Any], day_number: bool = False) -> str:
+    """Weekday mask, event blackouts and ``_day_allowed``.
+
+    ``_day_number`` is emitted once, for the event bitmap and (``day_number``)
+    the bundled market data block together (``market_data.STARLARK_DAY_NUMBER``,
+    the one source of it).
+    """
     classifier = _build_classifier(p)
-    off = list(classifier.event_off_dates)
-    weekdays = list(classifier.weekdays)
-    return "\n".join(
-        [
-            "# Weekday mask in platform numbering (Monday=0 .. Sunday=6).",
-            "_ALLOWED_WEEKDAYS = [" + ", ".join(str(w) for w in weekdays) + "]",
-            "# Entry-blackout dates from the backtester's economic calendar.",
-            "_EVENT_OFF_DATES = "
-            + ("[" + ", ".join('"%s"' % d for d in off) + "]" if off else "[]"),
+    off = sorted(classifier.event_off_dates)
+    lines = [
+        "# Weekday mask in platform numbering (Monday=0 .. Sunday=6).",
+        "_ALLOWED_WEEKDAYS = [" + ", ".join(str(w) for w in classifier.weekdays) + "]",
+    ]
+    big = len(off) > _DATE_LIST_LIMIT
+    if big:
+        base, digits = _off_bitmap(off)
+        lines += [
+            "# Blackout sessions (FOMC/CPI/NFP/OpEx windows): weekday i from the Monday",
+            "# _OFF_BASE is bit i % 3 (1, 2, 4) of digit i // 3.",
+            "_OFF_BASE = %d" % base,
+            '_OFF_MAP = "%s"' % digits,
         ]
-    )
-
-
-def _iso_weekday_block() -> str:
-    # Tomohiko Sakamoto, shifted from Sunday=0 to the platform's Monday=0.
-    return '''\
+    else:
+        lines += [
+            "# Entry-blackout sessions from the backtester's economic calendar.",
+            "_EVENT_OFF_DATES = [" + ", ".join('"%s"' % d for d in off) + "]",
+        ]
+    lines += ["", "", '''\
 def _iso_weekday(iso):
+    # Tomohiko Sakamoto, shifted to the platform's Monday=0.
     y = int(iso[0:4])
     m = int(iso[5:7])
     d = int(iso[8:10])
@@ -403,752 +762,243 @@ def _iso_weekday(iso):
     yy = y - 1 if m < 3 else y
     sunday0 = (yy + yy // 4 - yy // 100 + yy // 400 + t[m - 1] + d) % 7
     return (sunday0 + 6) % 7
-'''
 
 
-def _in_list_block() -> str:
-    return '''\
 def _in_list(values, needle):
     for v in values:
         if v == needle:
             return True
-    return False
-'''
-
-
-def _has_item_block() -> str:
-    return '''\
-def _contains_text(haystack, needle):
-    if haystack == None or len(haystack) == 0:
-        return False
-    for i in range(0, len(haystack) - len(needle) + 1):
-        if haystack[i:i + len(needle)] == needle:
-            return True
-    return False
-'''
-
-
-def _day_allowed_block(p: dict[str, Any]) -> str:
-    lines = [
-        "def _day_allowed(ctx):",
-        '    iso = ctx.session_date()',
-        "    if len(iso) != 10:",
-        "        return False",
-        "    if _in_list(_EVENT_OFF_DATES, iso):",
-        "        return False",
-        "    return _in_list(_ALLOWED_WEEKDAYS, _iso_weekday(iso))",
+    return False''']
+    if big or day_number:
+        lines += ["", "", _md.STARLARK_DAY_NUMBER]
+    body = [
         "",
+        "",
+        "def _day_allowed(ctx):",
+        "    iso = ctx.session_date()",
+        "    if iso == None or len(iso) != 10:",
+        "        return False",
     ]
-    # FOMC/CPI/NFP blackouts are folded into a per-date suffix table so the
-    # emitted constant stays small while covering every event type.
-    return "\n".join(lines)
+    if classifier.coverage is not None:
+        lo, hi = classifier.coverage
+        action = "trade" if classifier.trade_outside_coverage else "skip_session"
+        body += [
+            "    # Blackouts unknown outside these dates: %s (OUTSIDE_EVENT_CALENDAR)."
+            % ("trade without them" if classifier.trade_outside_coverage else "skip the session"),
+            '    if iso < "%s" or iso > "%s":' % (lo, hi),
+            '        if ctx.state["cal_gap"] != iso:',
+            '            ctx.state["cal_gap"] = iso',
+            '            ctx.log("event_calendar_gap", day=iso, covered_from="%s", covered_to="%s", action="%s")'
+            % (lo, hi, action),
+        ]
+        if not classifier.trade_outside_coverage:
+            body.append("        return False")
+    if big:
+        body += [
+            "    k = _day_number(iso) - _OFF_BASE",
+            "    i = k // 7 * 5 + k % 7",
+            "    if k >= 0 and k % 7 < 5 and i // 3 < len(_OFF_MAP):",
+            "        if (int(_OFF_MAP[i // 3]) // [1, 2, 4][i % 3]) % 2 == 1:",
+            "            return False",
+        ]
+    elif off:
+        body += ["    if _in_list(_EVENT_OFF_DATES, iso):", "        return False"]
+    body.append("    return _in_list(_ALLOWED_WEEKDAYS, _iso_weekday(iso))")
+    return "\n".join(lines + body)
 
 
-def _dual_orb_enabled(p: dict[str, Any]) -> bool:
-    """True when the strategy asks for the split lower/upper opening ranges."""
-    return bool(p.get("ENABLE_LOWER") or p.get("ENABLE_UPPER"))
+# ===========================================================================
+# Tracking, helpers, on_tick
+# ===========================================================================
 
 
-def _track_block(p: dict[str, Any], model=None) -> str:
-    model_key = _model_key(p)
+def _track_block(plan: EntryPlan) -> str:
     lines = [
         "def _track(ctx):",
-        '    """Reset per-day state; track today\'s high/low and the ORB range."""',
-        '    d = ctx.session_date()',
-        '    if ctx.state.get("day") != d:',
-        '        ctx.state["day"] = d',
-        '        ctx.state["opened"] = 0',
-        '        ctx.state["gap_min"] = -1',
-        '        ctx.state["closing"] = {}',
-        '        ctx.state["armed"] = {}',
+        "    # Start the session, then track what the entry reads (before any gate returns).",
+        "    _ensure_session(ctx)",
     ]
-    if model_key in ("orb", "orb_fade"):
-        lines += [
-            '        ctx.state["orb_high"] = None',
-            '        ctx.state["orb_low"] = None',
-            '        ctx.state["streak_up"] = 0',
-            '        ctx.state["streak_dn"] = 0',
-        ]
-    if _dual_orb_enabled(p):
-        lines += [
-            '        ctx.state["lo_hi"] = None',
-            '        ctx.state["lo_lo"] = None',
-            '        ctx.state["up_hi"] = None',
-            '        ctx.state["up_up"] = None',
-            '        ctx.state["lo_streak"] = 0',
-            '        ctx.state["up_streak"] = 0',
-            '        ctx.state["lo_trig"] = 0',
-            '        ctx.state["up_trig"] = 0',
-        ]
-    lines += [
-        "    spx = ctx.spx()",
-        "    if spx == None:",
-        "        return",
-        '    hi = ctx.state.get("day_high")',
-        '    lo = ctx.state.get("day_low")',
-        "    if hi == None or spx > hi:",
-        '        ctx.state["day_high"] = spx',
-        "    if lo == None or spx < lo:",
-        '        ctx.state["day_low"] = spx',
-    ]
-    if model_key in ("orb", "orb_fade") and (p.get("ORB_RANGE_END") or p.get("ORB_TIME_END")):
-        default_start = p.get("ENTRY_TIME_START") or "09:31"
-        first_bar = _platform_clock(str(p.get("ORB_FIRST_BAR") or default_start), "09:31")
-        range_end = _orb_window_end(p, model)
-        # ctx.between requires start <= end; an entry window that opens after the
-        # range closes can never trigger, so record no range at all then.
-        if (_clock_minutes(first_bar) < 0 or _clock_minutes(range_end) < 0
-                or _clock_minutes(first_bar) >= _clock_minutes(range_end)):
-            pass
-        else:
-            lines += [
-                '    if ctx.between("%s", "%s"):' % (first_bar, range_end),
-                '        if ctx.state.get("orb_high") == None:',
-                '            ctx.state["orb_high"] = spx',
-                '            ctx.state["orb_low"] = spx',
-                '        else:',
-                '            if spx > ctx.state["orb_high"]:',
-                '                ctx.state["orb_high"] = spx',
-                '            if spx < ctx.state["orb_low"]:',
-                '                ctx.state["orb_low"] = spx',
-            ]
-    # Dual-range ORB: an upper and a lower opening range tracked separately.
-    # Each side has its own window (FIRST_BAR..RANGE_END), padding and trigger
-    # budget; MAX_VALID_TRIGGERS caps the combined count of valid entries.
-    if _dual_orb_enabled(p):
-        for side, prefix in (("lo", "LOWER"), ("up", "UPPER")):
-            first_bar = str(p.get("%s_FIRST_BAR" % prefix) or "")
-            range_end = str(p.get("ORB_TIME_END") or p.get("%s_RANGE_END" % prefix) or "")
-            if not first_bar or not range_end:
-                continue
-            lines += [
-                '    if ctx.between("%s", "%s"):' % (first_bar, range_end),
-                '        if ctx.state.get("%s_hi") == None:' % side,
-                '            ctx.state["%s_hi"] = spx' % side,
-                '            ctx.state["%s_lo"] = spx' % side,
-                "        else:",
-                '            if spx > ctx.state["%s_hi"]:' % side,
-                '                ctx.state["%s_hi"] = spx' % side,
-                '            if spx < ctx.state["%s_lo"]:' % side,
-                '                ctx.state["%s_lo"] = spx' % side,
-            ]
+    if plan.bundled:
+        lines.append("    _md_load(ctx)")
+    body = emit_track_lines(plan)
+    if body:
+        lines += ["    spx = ctx.spx()", "    if spx == None:", "        return"] + body
     return "\n".join(lines)
 
 
+def _helpers_block(exits: Optional[ExitPlan] = None, sequential: bool = True, slots: int = 1) -> str:
+    text = '''\
+def _sec(ctx):
+    now = ctx.now()
+    return now.hour * 3600 + now.minute * 60 + now.second
 
 
-def _ma_blocks(p: dict[str, Any]) -> str:
-    out: list[str] = []
-    if p.get("EMA_ENABLED"):
-        length = max(int(p.get("EMA_LENGTH", 10) or 10), 2)
-        alpha = 2.0 / (length + 1.0)
-        out.append(
-            "def _ema_%d(ctx):\n"
-            "    spx = ctx.spx()\n"
-            "    if spx == None:\n"
-            "        return None\n"
-            "    prev = ctx.state.get(\"ema_seed_%d\")\n"
-            "    if prev == None:\n"
-            "        ctx.state[\"ema_seed_%d\"] = spx\n"
-            "        return spx\n"
-            "    val = prev + %.8f * (spx - prev)\n"
-            "    ctx.state[\"ema_seed_%d\"] = val\n"
-            "    return val" % (length, length, length, alpha, length)
-        )
-    if p.get("SMA_ENABLED"):
-        length = max(int(p.get("SMA_LENGTH", 10) or 10), 2)
-        out.append(
-            "def _sma_%d(ctx):\n"
-            "    spx = ctx.spx()\n"
-            "    if spx == None:\n"
-            "        return None\n"
-            "    bucket = ctx.minutes_to_close()\n"
-            "    acc = ctx.state.get(\"sma_acc_%d\")\n"
-            "    if acc == None or acc[\"bucket\"] != bucket:\n"
-            "        acc = {\"bucket\": bucket, \"sum\": spx, \"n\": 1}\n"
-            "        ctx.state[\"sma_acc_%d\"] = acc\n"
-            "    else:\n"
-            "        acc[\"sum\"] = acc[\"sum\"] + spx\n"
-            "        acc[\"n\"] = acc[\"n\"] + 1\n"
-            "    if acc[\"n\"] < %d:\n"
-            "        return None\n"
-            "    return acc[\"sum\"] / acc[\"n\"]" % (length, length, length, length)
-        )
-    if p.get("RSI_ENABLED") and str(p.get("RSI_MODE", "NONE")) != "NONE":
-        # Wilder RSI over 1-minute closes; returns None until seeded.
-        length = max(int(p.get("RSI_PERIOD", 14) or 14), 2)
-        out.append(
-            "def _rsi_%d(ctx):\n"
-            "    spx = ctx.spx()\n"
-            "    if spx == None:\n"
-            "        return None\n"
-            "    st = ctx.state.get(\"rsi_%d\")\n"
-            "    if st == None:\n"
-            "        st = {\"prev\": spx, \"gain\": 0.0, \"loss\": 0.0, \"n\": 1}\n"
-            "        ctx.state[\"rsi_%d\"] = st\n"
-            "        return None\n"
-            "    chg = spx - st[\"prev\"]\n"
-            "    st[\"prev\"] = spx\n"
-            "    gain = chg if chg > 0 else 0.0\n"
-            "    loss = -chg if chg < 0 else 0.0\n"
-            "    n = st[\"n\"]\n"
-            "    if n <= %d:\n"
-            "        st[\"gain\"] = st[\"gain\"] + gain / (n + 1.0)\n"
-            "        st[\"loss\"] = st[\"loss\"] + loss / (n + 1.0)\n"
-            "    else:\n"
-            "        st[\"gain\"] = (st[\"gain\"] * %d + gain) / (%d + 1.0)\n"
-            "        st[\"loss\"] = (st[\"loss\"] * %d + loss) / (%d + 1.0)\n"
-            "    st[\"n\"] = n + 1\n"
-            "    if n < %d:\n"
-            "        return None\n"
-            "    if st[\"loss\"] == 0.0:\n"
-            "        return 100.0\n"
-            "    rs = st[\"gain\"] / st[\"loss\"]\n"
-            "    return 100.0 - 100.0 / (1.0 + rs)" % (length, length, length, length - 1, length, length, length, length, length)
-        )
-    return "\n\n".join(out)
+def _entry_record(ctx, trade):
+    # Entry premium and fill second, recorded once per label (at the fill).
+    if trade.entry_fill_price == None:
+        return None
+    entries = ctx.state["entries"]
+    rec = entries.get(trade.label)
+    if rec == None:
+        rec = {"premium": trade.entry_fill_price, "entry_sec": _sec(ctx)}
+        entries[trade.label] = rec
+    return rec'''
+    if not sequential:
+        return text
+    if slots <= 1:
+        return text + '''
 
 
-def _helpers_block() -> str:
-    return '''\
-def _short_delta(trade, ctx):
-    worst = None
-    for leg in trade.legs:
-        if leg.direction != "short":
-            continue
-        o = ctx.option(leg.instrument.strike, leg.instrument.option_type)
-        if o == None or o.delta == None:
-            continue
-        d = -o.delta if o.delta < 0 else o.delta
-        if worst == None or d > worst:
-            worst = d
-    return worst
+def _slot_free(ctx, label, prev):
+    # `label` opens once per session.
+    for t in ctx.trades():
+        if t.label == label:
+            return False
+    return True'''
+    finished = '_in_list(_TERMINAL, t.status)'
+    note = ""
+    has_short = ""
+    if exits is not None and exits.close_short_only:
+        # CLOSE_SHORT_ONLY leaves the wings open after the shorts are bought
+        # back; WhisperTrades counts that position as exited.
+        finished = '(_in_list(_TERMINAL, t.status) or (t.status == "open" and not _has_short(t)))'
+        note = "\n    # (a CLOSE_SHORT_ONLY remainder, open with no short left, is finished)"
+        has_short = '''
 
 
-def _close(ctx, trade, reason):
-    # WhisperTrades "close short strike only": a stop exits the short leg and
-    # leaves the long wing open as protection. "Sell abandoned long strike"
-    # liquidates that leftover wing once the short is gone.
-    ctx.log("exit", reason=reason, trade=trade.label)
-    if CLOSE_SHORT_ONLY:
-        for leg in trade.legs:
-            if leg.direction != "short":
-                continue
-            o = ctx.option(leg.instrument.strike, leg.instrument.option_type)
-            if o == None:
-                continue
-            legs = [ctx.leg(o, "buy to close", leg.quantity)]
-            ctx.stop_loss_order(trade, legs, ctx.snap_to_tick(o.mid), "debit")
-            ctx.state["st_" + trade.label] = "done"
-            return
-    ctx.close_trade(trade, reason)
-    ctx.state["st_" + trade.label] = "done"
-
-
-def _place_target(ctx, trade, price, effect):
-    if ctx.state["closing"].get(trade.label, False):
-        return
-    legs = []
+def _has_short(trade):
     for p in trade.legs:
-        if p.direction == "short":
-            legs.append(ctx.leg(p.instrument, "buy to close", p.quantity))
-        else:
-            legs.append(ctx.leg(p.instrument, "sell to close", p.quantity))
-    order = ctx.take_profit_order(trade, legs, price, effect)
-    if order != None:
-        ctx.state["closing"][trade.label] = True
-'''
+        if p.direction == "short" and p.quantity > 0:
+            return True
+    return False'''
+    return text + '''
 
 
-# ===========================================================================
-# Entry gates
-# ===========================================================================
+def _note_finished(ctx):
+    # The second each position was first seen finished (every tick before any
+    # gate, and on fills): MIN_ENTRY_GAP counts from the exit itself.%s
+    done = ctx.state["slot_done"]
+    for t in ctx.trades():
+        if done.get(t.label) == None and %s:
+            done[t.label] = _sec(ctx)
 
 
-def _gate_lines(p: dict[str, Any], model=None) -> list[str]:
-    """Entry gates, already indented for the body of ``on_tick``."""
-    model_key = _model_key(p)
-    lines: list[str] = []
-
-    # --- volatility regime -------------------------------------------------
-    if p.get("VIX_MIN") is not None and float(p["VIX_MIN"]) > 0:
-        lines += [
-            "vix = ctx.vix()",
-            "if vix == None:",
-            "    return",
-            "if vix < VIX_MIN:",
-            "    return",
-        ]
-    if p.get("VIX_MAX") is not None and float(p["VIX_MAX"]) < 100.0:
-        if not (p.get("VIX_MIN") is not None and float(p["VIX_MIN"]) > 0):
-            lines += ["vix = ctx.vix()", "if vix == None:", "    return"]
-        lines += ["if vix > VIX_MAX:", "    return"]
-
-    ivr_min = float(p.get("IV_RANK_MIN", 0.0) or 0.0)
-    ivr_max = float(p.get("IV_RANK_MAX", 100.0))
-    if ivr_min > 0.0 or ivr_max < 100.0:
-        lines += [
-            'ivr = ctx.state.get("iv_rank")',
-            "if ivr == None:",
-            "    return",
-        ]
-        if ivr_min > 0.0:
-            lines += ["if ivr < IV_RANK_MIN:", "    return"]
-        if ivr_max < 100.0:
-            lines += ["if ivr > IV_RANK_MAX:", "    return"]
-
-    vol_move = float(p.get("VOL_MOVE_PCT", 0.0) or 0.0)
-    if vol_move > 0.0:
-        lines += [
-            "vo = ctx.vix_open()",
-            "vnow = ctx.vix()",
-            "if vo == None or vnow == None or vo == 0.0:",
-            "    return",
-            "chg = (vnow - vo) / vo * 100.0",
-            "if chg < 0.0:",
-            "    chg = -chg",
-            "if chg < VOL_MOVE_PCT:",
-            "    return",
-        ]
-
-    # --- GEX / beta regime (offline-computed, injected by the engine) -------
-    if p.get("GEX_ENABLED"):
-        gex_min = float(p.get("GEX_MIN", 0.0) or 0.0)
-        wc = _pct(float(p.get("GEX_FROM_CALL_WALL_PCT", 0.0) or 0.0))
-        wp = _pct(float(p.get("GEX_FROM_PUT_WALL_PCT", 0.0) or 0.0))
-        wf = _pct(float(p.get("GEX_FROM_FLIP_PCT", 0.0) or 0.0))
-        lines += [
-            'g = ctx.state.get("gex_total")',
-            'cw = ctx.state.get("gex_from_call_wall")',
-            'pw = ctx.state.get("gex_from_put_wall")',
-            'flp = ctx.state.get("gex_from_flip")',
-            "if g == None or cw == None or pw == None or flp == None:",
-            "    return",
-            "if g < %.6f:" % gex_min,
-            "    return",
-            "if cw < %.6f:" % wc,
-            "    return",
-            "if pw < %.6f:" % wp,
-            "    return",
-        ]
-        if wf > 0.0:
-            lines += [
-                "if flp >= 0.0:",
-                "    if flp < %.6f:" % wf,
-                "        return",
-            ]
-    if p.get("BETA_WEIGHT_ENABLED"):
-        bmin = float(p.get("BETA_WEIGHT_MIN", 0.0) or 0.0)
-        bmax = float(p.get("BETA_WEIGHT_MAX", 999.0) or 999.0)
-        lines += [
-            'bw = ctx.state.get("beta_weight")',
-            "if bw == None:",
-            "    return",
-            "if bw < %.6f:" % bmin,
-            "    return",
-        ]
-        if bmax < 100.0:
-            lines += [
-                "if bw > %.6f:" % bmax,
-                "    return",
-            ]
-
-    # --- trend -------------------------------------------------------------
-    if p.get("EMA_ENABLED") and str(p.get("EMA_PRICE_MODE", "NONE")) != "NONE":
-        length = max(int(p.get("EMA_LENGTH", 10) or 10), 2)
-        mode = str(p["EMA_PRICE_MODE"])
-        thr = _pct(float(p.get("EMA_THRESHOLD_PCT", 0.0) or 0.0))
-        lines += [
-            "ema = _ema_%d(ctx)" % length,
-            "if ema == None:",
-            "    return",
-            "spx = ctx.spx()",
-            "if spx == None:",
-            "    return",
-        ]
-        if mode == "PRICE_ABOVE_EMA":
-            lines += ["if spx < ema * (1.0 + %.6f):" % thr, "    return"]
-        elif mode == "PRICE_BELOW_EMA":
-            lines += ["if spx > ema * (1.0 - %.6f):" % thr, "    return"]
-        elif mode == "EMA_CROSS_UP":
-            lines += [
-                'pe = ctx.state.get("prev_ema_%d")' % length,
-                'pp = ctx.state.get("prev_price_%d")' % length,
-                'ctx.state["prev_ema_%d"] = ema' % length,
-                'ctx.state["prev_price_%d"] = spx' % length,
-                "if pe == None or pp == None:",
-                "    return",
-                "if pp >= pe or spx <= ema:",
-                "    return",
-            ]
-        elif mode == "EMA_CROSS_DOWN":
-            lines += [
-                'pe = ctx.state.get("prev_ema_%d")' % length,
-                'pp = ctx.state.get("prev_price_%d")' % length,
-                'ctx.state["prev_ema_%d"] = ema' % length,
-                'ctx.state["prev_price_%d"] = spx' % length,
-                "if pe == None or pp == None:",
-                "    return",
-                "if pp <= pe or spx >= ema:",
-                "    return",
-            ]
-
-    if p.get("SMA_ENABLED") and str(p.get("SMA_PRICE_MODE", "NONE")) != "NONE":
-        length = max(int(p.get("SMA_LENGTH", 10) or 10), 2)
-        mode = str(p["SMA_PRICE_MODE"])
-        thr = _pct(float(p.get("SMA_THRESHOLD_PCT", 0.0) or 0.0))
-        lines += [
-            "sma = _sma_%d(ctx)" % length,
-            "if sma == None:",
-            "    return",
-            "spx = ctx.spx()",
-            "if spx == None:",
-            "    return",
-        ]
-        if mode == "PRICE_ABOVE_SMA":
-            lines += ["if spx < sma * (1.0 + %.6f):" % thr, "    return"]
-        elif mode == "PRICE_BELOW_SMA":
-            lines += ["if spx > sma * (1.0 - %.6f):" % thr, "    return"]
-        elif mode == "SMA_CROSS_UP":
-            lines += [
-                'ps = ctx.state.get("prev_sma_%d")' % length,
-                'ctx.state["prev_sma_%d"] = sma' % length,
-                "if ps == None or sma <= ps:",
-                "    return",
-            ]
-        elif mode == "SMA_CROSS_DOWN":
-            lines += [
-                'ps = ctx.state.get("prev_sma_%d")' % length,
-                'ctx.state["prev_sma_%d"] = sma' % length,
-                "if ps == None or sma >= ps:",
-                "    return",
-            ]
-
-    # --- ORB ---------------------------------------------------------------
-    if p.get("ORB_TIME_START") and p.get("ORB_TIME_END"):
-        # Custom opening-range window (strategies_import.json): track a range
-        # over ORB_TIME_START..ORB_TIME_END and gate breaks of it, with an
-        # optional minimum extension beyond the range high/low.
-        ext = 0.0
-        if p.get("ORB_HIGH_PCT"):
-            ext = _pct(float(p["ORB_HIGH_PCT"]))
-        lines += [
-            'hi = ctx.state.get("orb_high")',
-            'hi = ctx.state.get("orb_high")',
-            'lo = ctx.state.get("orb_low")',
-            "spx = ctx.spx()",
-            "if hi == None or lo == None or spx == None:",
-            "    return",
-            # Breakout flags are defined here so the confirmation gate below can
-            # never read an undefined name when no extension filter is set.
-            "over = spx > hi" + (" + spx * %.8f" % ext if ext else ""),
-            "under = spx < lo" + (" - spx * %.8f" % ext if ext else ""),
-        ]
-        if ext:
-            lines += [
-                'ext_hi = (spx - hi) / hi',
-                'ext_lo = (hi - spx) / hi',
-                "if ext_hi < %.8f and ext_lo < %.8f:" % (ext, ext),
-                "    return",
-            ]
-        direction = str(p.get("ORB_DIRECTION", "BOTH")).upper()
-        candles = max(int(p.get("ORB_CONFIRMATION_CANDLES", 1) or 1), 1)
-        lines += _orb_direction_lines(direction, candles)
-
-    elif model_key == "orb":
-        padding = _pct(float(p.get("ORB_PADDING_PCT", 0.0) or 0.0))
-        candles = max(int(p.get("ORB_CONFIRMATION_CANDLES", 1) or 1), 1)
-        direction = str(p.get("ORB_DIRECTION", "BOTH")).upper()
-        range_start = (p.get("ORB_TIME_START") or p.get("ORB_FIRST_BAR")
-                       or p.get("ENTRY_TIME_START") or "09:31")
-        range_start = _platform_clock(str(range_start), "09:31")
-        range_end = _orb_window_end(p, model)
-        start_s = _platform_clock(range_start, "09:31")
-        # A breakout can only act after the opening range has closed, so the
-        # gate spans range-end..entry-end. Spanning range-start..range-end
-        # instead would block every entry after the range closes, which is
-        # exactly when the breakout fires.
-        gate_start = _platform_clock(range_end, "10:30")
-        gate_end = _platform_clock(str(p.get("ENTRY_TIME_END") or "15:59"), "15:59")
-        if (_clock_minutes(gate_start) < 0 or _clock_minutes(gate_end) < 0
-                or _clock_minutes(gate_start) >= _clock_minutes(gate_end)):
-            gate_start = _platform_clock(str(p.get("ORB_TIME_START") or "09:31"), "09:31")
-            gate_end = _platform_clock(str(p.get("ENTRY_TIME_END") or "15:59"), "15:59")
-        if any(str(t).strip().upper() == "NONE" for t in (range_start, range_end)):
-            gate_start, gate_end = "09:31", "15:59"
-        lines += [
-            'if not ctx.between("%s", "%s"):' % (gate_start, gate_end),
-            "    return",
-        ]
-        lines += [
-            'hi = ctx.state.get("orb_high")',
-            'lo = ctx.state.get("orb_low")',
-            "spx = ctx.spx()",
-            "if hi == None or lo == None or spx == None:",
-            "    return",
-            "pad = spx * %.8f" % padding,
-            "over = spx > hi + pad",
-            "under = spx < lo - pad",
-        ]
-        lines += _orb_direction_lines(direction, candles)
-    elif model_key == "orb_fade":
-        fade = _pct(float(p.get("ORB_FADE_PCT", 0.004) or 0.004))
-        before = str(p.get("ORB_FADE_BEFORE", "11:00"))
-        direction = str(p.get("ORB_DIRECTION", "BOTH")).upper()
-        lines += [
-            'if not ctx.between("09:31", "%s"):' % before,
-            "    return",
-            'hi = ctx.state.get("orb_high")',
-            'lo = ctx.state.get("orb_low")',
-            "spx = ctx.spx()",
-            "if hi == None or lo == None or spx == None:",
-            "    return",
-            "up_ext = (spx - lo) / lo",
-            "dn_ext = (hi - spx) / hi",
-            "fade_long = up_ext > %.8f" % fade,
-            "fade_short = dn_ext > %.8f" % fade,
-        ]
-        if direction == "UP":
-            lines += ["fade_short = False"]
-        elif direction == "DOWN":
-            lines += ["fade_long = False"]
-        lines += ["if not (fade_long or fade_short):", "    return"]
-
-    # --- dual-range ORB ----------------------------------------------------
-    if _dual_orb_enabled(p) and model_key not in ("orb", "orb_fade"):
-        # Lower + upper opening ranges tracked independently. Each side fires
-        # when price breaks its range (with padding) for the required number
-        # of confirmation ticks; per-side budgets cap each direction and
-        # MAX_VALID_TRIGGERS caps the combined count of valid entries.
-        max_valid = max(int(p.get("MAX_VALID_TRIGGERS", 2) or 2), 1)
-        lines += [
-            'spx = ctx.spx()',
-            "if spx == None:",
-            "    return",
-            'open_side = ctx.state.get("dual_open")',
-            'if open_side != None:',
-            "    return",
-            # The trigger budget is read straight from state so this block can
-            # never reference a name its own scope never defined (which the
-            # platform's compiler rejected as `undefined: trig_lo`).
-            'if ctx.state.get("up_trig", 0) + ctx.state.get("lo_trig", 0) >= %d:' % max_valid,
-            "    return",
-        ]
-        for side, prefix, other in (("lo", "LOWER", "up"), ("up", "UPPER", "lo")):
-            if not p.get("ENABLE_%s" % prefix):
-                continue
-            budget = max(int(p.get("MAX_%s_TRIGGERS" % prefix, 1) or 1), 1)
-            pad = _pct(float(p.get("%s_PADDING_PCT" % prefix, 0.0) or 0.0))
-            candles = max(int(p.get("%s_CONFIRMATION_CANDLES" % prefix, 1) or 1), 1)
-            lines += [
-                '%s_hi = ctx.state.get("%s_hi")' % (side, side),
-                '%s_lo = ctx.state.get("%s_lo")' % (side, side),
-                # Only act when this side has budget left, the other side has not
-                # just opened, and this side's range has been established.
-                'if %s_hi != None and ctx.state.get("%s_trig", 0) < %d and ctx.state.get("dual_open") == None:'
-                % (side, side, budget),
-                '    pad = spx * %.8f' % pad,
-                '    up_hit = "%s" == "up" and spx > %s_hi + pad' % (side, side),
-                '    dn_hit = "%s" == "lo" and spx < %s_lo - pad' % (side, side),
-                "    if up_hit or dn_hit:",
-                '        ctx.state["%s_streak"] = ctx.state.get("%s_streak", 0) + 1' % (side, side),
-                "    else:",
-                '        ctx.state["%s_streak"] = 0' % side,
-                '    if ctx.state["%s_streak"] >= %d:' % (side, candles),
-                '        ctx.state["%s_trig"] = ctx.state.get("%s_trig", 0) + 1' % (side, side),
-                '        ctx.state["dual_open"] = "%s"' % side,
-            ]
-
-    # --- price-move gates --------------------------------------------------
-    move_open = _pct(float(p.get("MOVE_FROM_OPEN", 0.0) or 0.0))
-    if move_open > 0.0:
-        lines += [
-            "sm = ctx.spx_change_pct()",
-            "if sm == None:",
-            "    return",
-            "if sm < %.6f:" % move_open,
-            "    return",
-        ]
-    from_high = _pct(float(p.get("MOVE_FROM_TODAY_HIGH", 0.0) or 0.0))
-    if from_high > 0.0:
-        lines += [
-            'hi = ctx.state.get("day_high")',
-            "spx = ctx.spx()",
-            "if hi == None or spx == None:",
-            "    return",
-            "drop = (hi - spx) / hi",
-            "if drop < %.6f:" % from_high,
-            "    return",
-        ]
-    from_low = _pct(float(p.get("MOVE_FROM_TODAY_LOW", 0.0) or 0.0))
-    if from_low > 0.0:
-        lines += [
-            'lo = ctx.state.get("day_low")',
-            "spx = ctx.spx()",
-            "if lo == None or spx == None:",
-            "    return",
-            "rise = (spx - lo) / lo",
-            "if rise < %.6f:" % from_low,
-            "    return",
-        ]
-
-    # --- signed move from the open -----------------------------------------
-    mfo_pct = _pct(float(p.get("MOVE_FROM_OPEN_PCT", 0.0) or 0.0))
-    if mfo_pct != 0.0:
-        lines += [
-            "op = ctx.spx_open()",
-            "spx = ctx.spx()",
-            "if op == None or spx == None:",
-            "    return",
-            "sm = (spx - op) / op * 100.0",
-        ]
-        if mfo_pct > 0.0:
-            lines += ["if sm < %.6f:" % mfo_pct, "    return"]
-        else:
-            lines += ["if sm > %.6f:" % mfo_pct, "    return"]
-
-    # --- gap gate -----------------------------------------------------------
-    gap_gate = _pct(float(p.get("GAP_GATE", 0.0) or 0.0))
-    gap_dir = str(p.get("GAP_DIR", "any") or "any").strip().lower()
-    if gap_gate != 0.0 and gap_dir in ("up", "down", "any"):
-        thr = abs(gap_gate)
-        lines += [
-            "op = ctx.spx_open()",
-            "spx = ctx.spx()",
-            "if op == None or spx == None:",
-            "    return",
-            "gap_pct = (spx - op) / op * 100.0",
-        ]
-        if gap_dir == "up":
-            lines += ["if gap_pct < %.6f:" % thr, "    return"]
-        elif gap_dir == "down":
-            lines += ["if gap_pct > -%.6f:" % thr, "    return"]
-        else:
-            lines += [
-                "if gap_pct < 0.0:",
-                "    gap_pct = -gap_pct",
-                "if gap_pct < %.6f:" % thr,
-                "    return",
-            ]
-
-    # --- RSI gate -----------------------------------------------------------
-    if p.get("RSI_ENABLED") and str(p.get("RSI_MODE", "NONE")) != "NONE":
-        length = max(int(p.get("RSI_PERIOD", 14) or 14), 2)
-        level = float(p.get("RSI_LEVEL", 50.0) or 50.0)
-        mode = str(p["RSI_MODE"])
-        lines += [
-            "rsi = _rsi_%d(ctx)" % length,
-            "if rsi == None:",
-            "    return",
-        ]
-        if mode == "ABOVE_LEVEL":
-            lines += ["if rsi < %.6f:" % level, "    return"]
-        elif mode == "BELOW_LEVEL":
-            lines += ["if rsi > %.6f:" % level, "    return"]
-
-    return [ln for ln in lines if ln.strip()]
+def _slot_free(ctx, label, prev):
+    # Once per session; a later slot MIN_ENTRY_GAP minutes after the previous finished.
+    for t in ctx.trades():
+        if t.label == label:
+            return False
+    if prev == None:
+        return True
+    end = ctx.state["slot_done"].get(prev)
+    if end == None:
+        return False
+    return ctx.cmp(_sec(ctx) - end, MIN_ENTRY_GAP * 60.0) >= 0''' % (note, finished) + has_short
 
 
-def _orb_direction_lines(direction: str, candles: int) -> list[str]:
-    """Confirmation gate for the ORB model, per requested direction."""
-    out: list[str] = []
-    if direction == "UP":
-        out += [
-            "under = False",
-            "if over:",
-            '    ctx.state["streak_up"] = ctx.state.get("streak_up", 0) + 1',
-            "else:",
-            '    ctx.state["streak_up"] = 0',
-            'if ctx.state.get("streak_up", 0) < %d:' % candles,
-            "    return",
-        ]
-    elif direction == "DOWN":
-        out += [
-            "over = False",
-            "if under:",
-            '    ctx.state["streak_dn"] = ctx.state.get("streak_dn", 0) + 1',
-            "else:",
-            '    ctx.state["streak_dn"] = 0',
-            'if ctx.state.get("streak_dn", 0) < %d:' % candles,
-            "    return",
-        ]
-    else:
-        out += [
-            "if over:",
-            '    ctx.state["streak_up"] = ctx.state.get("streak_up", 0) + 1',
-            '    ctx.state["streak_dn"] = 0',
-            "elif under:",
-            '    ctx.state["streak_dn"] = ctx.state.get("streak_dn", 0) + 1',
-            '    ctx.state["streak_up"] = 0',
-            "else:",
-            '    ctx.state["streak_up"] = 0',
-            '    ctx.state["streak_dn"] = 0',
-            'ready_u = ctx.state.get("streak_up", 0) >= %d' % candles,
-            'ready_d = ctx.state.get("streak_dn", 0) >= %d' % candles,
-            "if not (ready_u or ready_d):",
-            "    return",
-        ]
-    return out
-
-
-def _tick_block(p: dict[str, Any], structure: str, model=None) -> str:
-    min_gap = int(p.get("MINUTES_BETWEEN_POSITIONS", 0) or 0)
-
+def _tick_block(plan: EntryPlan, structure: str, slots: int = 1) -> str:
     lines = [
         "def on_tick(ctx):",
-        "    closing = ctx.state.get(\"closing\")",
-        "    if closing == None:",
-        '        ctx.state["closing"] = {}',
-        "    armed = ctx.state.get(\"armed\")",
-        "    if armed == None:",
-        '        ctx.state["armed"] = {}',
         "    _track(ctx)",
-        "",
-        "    if not _day_allowed(ctx):",
-        "        return",
-        "",
+        "    # manage open positions before any entry gate returns",
+        "    _rearm(ctx)",
         "    for t in ctx.trades():",
         '        if t.status == "open":',
         "            _manage(ctx, t)",
-        "",
     ]
-
-    lines += ["    " + ln for ln in _gate_lines(p, model)]
+    if not plan.dual and slots > 1:
+        lines.append("    _note_finished(ctx)")
     lines += [
         "",
-        '    if ctx.state.get("opened", 0) >= MAX_TRADES:',
+        "    if not _day_allowed(ctx):",
         "        return",
-        "",
     ]
-    if min_gap > 0:
+    lines += ["    " + ln for ln in emit_gate_lines(plan, slots)]
+    if plan.dual:
+        lines += emit_dual_entry_lines(plan)
+        return "\n".join(lines)
+    lines += ["", "    # sequential slots: one constant label per call site"]
+    labels = slot_labels(slots)
+    for index, label in enumerate(labels):
+        prev = "None" if index == 0 else '"%s"' % labels[index - 1]
+        keyword = "if" if index == 0 else "elif"
         lines += [
-            "    now_min = ctx.now().hour * 60 + ctx.now().minute",
-            '    if ctx.state["gap_min"] >= 0 and now_min - ctx.state["gap_min"] < MIN_ENTRY_GAP:',
-            "        return",
-            "",
+            '    %s _slot_free(ctx, "%s", %s):' % (keyword, label, prev),
+            '        ctx.open_trade("%s", build_%s)' % (label, structure),
         ]
-    lines += [
-        '    if ctx.state.get("st_primary") != "open":',
-        '        t = ctx.open_trade("primary", build_%s)' % structure,
-        '        if t != None:',
-        '            ctx.state["st_primary"] = "open"',
-        '            ctx.state["opened"] = ctx.state.get("opened", 0) + 1',
-        '            ctx.state["gap_min"] = ctx.now().hour * 60 + ctx.now().minute',
-    ]
     return "\n".join(lines)
-def _order_filled_block() -> str:
+
+
+def slot_labels(slots: int) -> list[str]:
+    """Labels of the sequential position slots: primary, primary_2, ..."""
+    return ["primary"] + ["primary_%d" % k for k in range(2, slots + 1)]
+
+
+def _order_filled_block(track_finished: bool = False) -> str:
+    finished = "\n    _note_finished(ctx)" if track_finished else ""
     return '''\
 def on_order_filled(ctx, order):
+    # Any status, possibly repeated: a non-fill re-arms closes, a fill records entries.
+    _ensure_session(ctx)
     if order.status != "filled":
+        _note_unfilled(ctx, order)
         return
     for t in ctx.trades():
         if t.status == "open":
-            rec = ctx.state.get(t.label)
-            if rec == None:
-                rec = {"credit": t.entry_fill_price}
-                ctx.state[t.label] = rec
-            rec["entry_min"] = ENTRY_MIN_EPOCH - ctx.minutes_to_close()
-'''
+            _entry_record(ctx, t)%s
+''' % finished
+
+
+#: Replaced by :func:`_reset_session_block` once the rest of the code exists.
+_RESET_PLACEHOLDER = "# @@RESET_SESSION@@"
+
+#: ctx.state keys holding per-label (or per-candle-series) dicts.
+_DICT_STATE_KEYS = ("closing", "exiting", "breach", "tbreach", "peak", "entries", "slot_done", "refresh", "cbucket",
+                    "clast")
+
+#: Dict keys every strategy seeds (read by the exit and slot helpers).
+_ALWAYS_SEEDED = ("closing", "exiting", "breach", "peak", "entries", "slot_done", "refresh")
+
+
+def _reset_session_block(code: str) -> str:
+    """``_reset_session`` / ``_ensure_session`` / ``on_session_start``.
+
+    Seeds every ``ctx.state`` key the generated code reads or writes (found
+    by scanning the code, so a new key can never be left unseeded): per-label
+    dicts start empty, counters read as ``get(key, 0)`` start at 0, all other
+    keys at ``None``. ``day`` records the session the state belongs to.
+    """
+    keys = set(re.findall(r'ctx\.state(?:\.get)?[\[(]"([A-Za-z0-9_]+)"', code))
+    counters = set(re.findall(r'ctx\.state\.get\("([A-Za-z0-9_]+)", 0\)', code))
+    keys -= {"day"}
+    keys |= set(_ALWAYS_SEEDED)
+    lines = [
+        "def _reset_session(ctx):",
+        "    # Seeds every state key the code reads.",
+        "    s = ctx.state",
+        '    s["day"] = ctx.session_date()',
+    ]
+    for key in sorted(keys):
+        if key in _DICT_STATE_KEYS:
+            value = "{}"
+        elif key in counters:
+            value = "0"
+        else:
+            value = "None"
+        lines.append('    s["%s"] = %s' % (key, value))
+    lines += [
+        "",
+        "",
+        "def _ensure_session(ctx):",
+        "    # Correct whether or not ctx.state persists and on_session_start runs.",
+        '    if ctx.state.get("day") != ctx.session_date():',
+        "        _reset_session(ctx)",
+        "",
+        "",
+        "def on_session_start(ctx):",
+        "    _reset_session(ctx)",
+    ]
+    return "\n".join(lines)
 
 
 # ===========================================================================
@@ -1157,74 +1007,19 @@ def on_order_filled(ctx, order):
 
 
 def normalise_params(raw: dict[str, Any]) -> dict[str, Any]:
-    """Convert catalog percent units into the fractions/values the code uses.
+    """Return the parameters unchanged (kept for callers of the old API).
 
-    The UI/catalog convention is whole percents: ``100`` means ``100%`` and
-    ``25`` means ``25%``. Legacy fraction inputs (``0.25``) are still accepted.
-
-    * Delta columns (``SHORT_PUT_DELTA`` / ``SHORT_CALL_DELTA``) are whole
-      deltas in some catalog rows (25) and fractions in others (0.25); the
-      emitted value is always a fraction.
-    * Move keys (VIX/IV ranks, ``VOL_MOVE_PCT``, ``MOVE_FROM_*``,
-      ``ORB_PADDING_PCT``/``ORB_FADE_PCT``, ``GEX_FROM_*_PCT``) are scaled to
-      percent-points / 0-100 ranks: values >= 1 pass through unchanged, legacy
-      fractions (< 1) are multiplied by 100. Consumers (``_pct`` / filters)
-      then divide by 100 where a fraction is needed for comparisons.
-    * Risk/target columns (``*_PCT`` / ``*_PERCENT``) become fractions: whole
-      percents >= 1 are divided by 100 (50 -> 0.50); legacy fractions pass
-      through unchanged.
+    Values are already in their declared catalog ``unit`` (CONTRACT section
+    1). Percent parameters are converted exactly once, where they are
+    consumed, with :func:`backend.param_catalog.percent_to_fraction`.
     """
-    out = dict(raw)
-    delta_keys = {"SHORT_PUT_DELTA", "SHORT_CALL_DELTA", "LONG_PUT_VALUE", "LONG_CALL_VALUE"}
-    move_keys = {
-        "VIX_RANK_MIN",
-        "VIX_RANK_MAX",
-        "IV_RANK_MIN",
-        "IV_RANK_MAX",
-        "VOL_MOVE_PCT",
-        "MOVE_FROM_OPEN",
-        "MOVE_FROM_TODAY_HIGH",
-        "MOVE_FROM_TODAY_LOW",
-        "ORB_PADDING_PCT",
-        "ORB_FADE_PCT",
-        "GEX_FROM_CALL_WALL_PCT",
-        "GEX_FROM_PUT_WALL_PCT",
-        "GEX_FROM_FLIP_PCT",
-    }
-    rank_keys = {"BETA_WEIGHT_MIN", "BETA_WEIGHT_MAX"}
-
-    for key in list(out):
-        value = out[key]
-        if isinstance(value, bool) or value is None or not isinstance(value, (int, float)):
-            continue
-        f = float(value)
-
-        if key in delta_keys and key != "LONG_PUT_VALUE" and key != "LONG_CALL_VALUE":
-            # delta: whole-delta (25) -> fraction (0.25)
-            out[key] = f / 100.0 if f >= 1.0 else f
-        elif key in ("LONG_PUT_VALUE", "LONG_CALL_VALUE"):
-            # method-dependent: PREMIUM/PERCENT values are dollars; DELTA is a
-            # delta fraction. Emitted as-is; the finder picks the right column.
-            out[key] = f
-        elif key in move_keys:
-            # Catalog convention is already a percentage point (0.1 == 0.1%),
-            # matching the field labels; do not reinterpret it as a fraction.
-            out[key] = f
-        elif key in rank_keys:
-            out[key] = f
-        elif key.endswith("_PCT") or key.endswith("_PERCENT"):
-            out[key] = f / 100.0 if f >= 1.0 else f
-    return out
+    return dict(raw)
 
 
 def _pct(value: float) -> float:
-    """Convert a percentage point column to a fraction (0.1 == 0.1%).
+    """A ``unit == "percent"`` value as a fraction (the one helper: ``v / 100``)."""
+    return percent_to_fraction(value)
 
-    Catalog fields are stored as percentages, not fractions; dividing by 100
-    unconditionally keeps ORB padding at the intended scale instead of making
-    the breakout condition unreachable.
-    """
-    return float(value) / 100.0
 
 def _fnum(value: Any, default: Optional[float] = None) -> Optional[float]:
     if value is None or value == "":
@@ -1240,29 +1035,35 @@ def _fnum(value: Any, default: Optional[float] = None) -> Optional[float]:
 # ===========================================================================
 
 
-def _model_key(p: dict[str, Any]) -> str:
-    raw = str(p.get("signal_type", p.get("SIGNAL_TYPE", "time")) or "time").strip().lower()
-    key = _SIGNAL_ALIASES.get(raw, raw)
-    return key if key in ENTRY_MODELS else "time"
+def _model_key(p: dict[str, Any]) -> Optional[str]:
+    """Entry-model key of a definition (``None`` for an unknown signal_type)."""
+    return resolve_model_key(p.get("signal_type", p.get("SIGNAL_TYPE")))
 
 
 def _structure(p: dict[str, Any]) -> str:
-    raw = str(p.get("STRUCTURE", "pcs") or "pcs").strip().lower()
-    if raw in {s.value for s in Structure}:
-        return raw
-    return _STRUCTURE_ALIASES.get(raw, "pcs")
-
-
-# Backwards-compatible names retained from the previous module surface.
-build_constants = _constants_block
-generate_signal_logic = _gate_lines
+    """Canonical STRUCTURE; a missing or unknown one is an error, never pcs."""
+    raw = p.get("STRUCTURE")
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        raise StrategyDefinitionError(
+            "STRUCTURE is required: choose one of %s." % structure_choices()
+        )
+    key = canonical_structure(raw)
+    if key is None:
+        raise StrategyDefinitionError(
+            "Unknown STRUCTURE %r: choose one of %s." % (raw, structure_choices())
+        )
+    return key
 
 
 __all__ = [
     "PLATFORM_ENTRY_WINDOW",
+    "MAX_CODE_BYTES",
+    "StrategyDefinitionError",
     "generate_strategy_code",
+    "slot_labels",
     "calculate_code_hash",
     "get_timestamp",
     "get_signal_description",
+    "materialise_defaults",
     "normalise_params",
 ]

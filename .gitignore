@@ -12,17 +12,26 @@ venv/
 
 # Environment & secrets
 .env
-data/.secret.key
-data/.secret.enc
-results/wt_ui/_creds.json
-data/*.db
-data/*.db-wal
-data/*.db-shm
+.env.*
+!.env.example
 
-# Test / tooling caches
+# Runtime data: SQLite DB, encrypted credentials, server logs, exports
+data/
+# ...but the bundled market data ships with the code (backend/signals/data/, docs/market_data.md)
+!backend/signals/data/
+results/
+*.log
+
+# Test / tooling caches and scratch
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.mockdata/
+.audit/
+.scratch/
+
+# Third-party source documents: not redistributed
+whispertrades_docs/
 
 # IDE / editor
 .vscode/
@@ -31,10 +40,3 @@ data/*.db-shm
 # OS
 Thumbs.db
 .DS_Store
-
-# Runtime artifacts
-results/*.jsonl.bak
-results/master_results.csv
-results/master_results.jsonl
-*.log
-sweep/sweep_log.txt

@@ -1,0 +1,605 @@
+{
+  "schema_version": "2.0",
+  "description": "Jay's share of the canonical 0DTE SPX strategy set: 16 of the 80 strategies that were built in the UI, validated and run on the live platform (live pass of 2026-12-22, definitions unchanged since). Import with the Import button; ids are the canonical ones from samples/strategies_import.json, and the five files Pat, Paul, Jay, Matt and Andrew do not overlap. 3 of these embed the bundled daily SPX/VIX history (the app keeps it current; see the Market data panel): orb_ccs_30_60, lib_0dte_35orb_pcs, lib_0dte_call_orb_high.",
+  "conventions": {
+    "percent": "PROFIT_TARGET_PCT, STOP_LOSS_PCT, ARM_PCT, TRAIL_PCT, *_PADDING_PCT, ORB_FADE_PCT, MOVE_FROM_OPEN_MIN / MOVE_FROM_OPEN_MAX, MOVE_FROM_PRIOR_CLOSE_MIN / MOVE_FROM_PRIOR_CLOSE_MAX, SPREAD_WIDTH_PCT, DAILY_SMA_PCT, EMA_CROSS_THRESHOLD_PCT, SHORT_PUT_OTM_PCT / SHORT_CALL_OTM_PCT, SHORT_EM_PCT (of the expected move), ITM_STOP_PCT, IV_MIN / IV_MAX (annualised IV) and IV_RANK_MIN / IV_RANK_MAX (a 0-100 rank) are whole percents (50 = 50%, 0.01 = 0.01%). The move bounds are signed and inclusive, from today's open or the prior session's close (WhisperTrades 'Max % From Open -0.20%' = MOVE_FROM_OPEN_MAX -0.2; 'Max % From Close 0.00%' = MOVE_FROM_PRIOR_CLOSE_MAX 0); an absent bound is off and 0 is a bound.",
+    "delta": "SHORT_PUT_DELTA, SHORT_CALL_DELTA, the short-strike bounds SHORT_PUT_DELTA_MIN / _MAX and SHORT_CALL_DELTA_MIN / _MAX, the body deltas CENTER_CALL_DELTA / CENTER_PUT_DELTA, SHORT_DELTA_STOP and DELTA-method LONG_*_VALUE are fractions (0.25 = 25 delta; 0.022 = 2.2 delta); WhisperTrades whole-number deltas are divided by 100 ('Put Short Strike Min Delta 5.0' = SHORT_PUT_DELTA_MIN 0.05). The bounds keep the sold strike's |delta| inside [MIN, MAX] (inclusive); an absent bound is open.",
+    "usd": "PREMIUM-method LONG_*_VALUE, PREMIUM_MIN and PREMIUM_STOP are dollars per share.",
+    "points": "WIDTH-method LONG_*_VALUE, MAX_SPREAD_WIDTH and WING_WIDTH are SPX points.",
+    "exits": "WhisperTrades conventions: STOP_LOSS_PCT / PROFIT_TARGET_PCT are % of the entry credit (debit for debit spreads); PREMIUM_STOP is WhisperTrades 'Profit Premium Value' (close when the cost to close is at or below it); 'trail X after Y' is EXIT_METHOD=trailing_profit with ARM_PCT=Y, TRAIL_PCT=X; a trail without a trigger is trailing_stop. An exit parameter that is absent is off.",
+    "stop_window": "WhisperTrades 'Earliest / Latest Stop Time' is EARLIEST_STOP_TIME / LATEST_STOP_TIME, stored as the source writes them in 24-hour HH:MM ('latest stop time 3:30pm' = '15:30'; no +1 minute as for ENTRY_TIME_END): monitored loss stops (STOP_LOSS_PCT, graduated stop, SHORT_DELTA_STOP) are checked from the earliest minute through the latest minute inclusive; profit targets, trails and timed exits are not affected.",
+    "entry_window": "ENTRY_TIME_END (and ORB_FADE_BEFORE) are exclusive (platform half-open window, ctx.between). Every source end time is the last minute an entry may happen - WhisperTrades 'Latest Time of Day' / 'Before X', the end of a prose 'X-Y' window, an orb_fade 'before X' cutoff - and is written as that minute + 1, capped at 15:59. A source without a latest time runs to 15:59.",
+    "model_defaults": "A setting an entry model defaults (/api/signals defaults) applies unless written. The iv model's default VIX band is VIX_MIN 15 / VIX_MAX 35, each bound on its own: a source with only a VIX maximum writes VIX_MIN 0. The trend model's default is EMA_ENABLED with EMA_LENGTH 21 and PRICE_ABOVE_EMA.",
+    "debit_spreads": "For put/call_debit_spread, SHORT_*_DELTA is the delta of the bought (anchor) leg and LONG_*_VALUE the width to the sold leg further OTM.",
+    "not_encoded": "Entry/exit speed, fees/slippage and leverage / notional sizing are not encoded; contract quantity is normalised to 1 (POSITION_SIZE) so results compare per contract.",
+    "sensitivity": "WhisperTrades 'Monitored Stop Sensitivity' is STOP_SENSITIVITY and 'Trailing Stop Sensitivity' is TRAIL_SENSITIVITY (Normal = NEUTRAL), written where the source sets them and the stop / trail they confirm is configured. A Raw: bot-settings summary names a level only when it is not Normal (no Raw: string states Normal, and IRA #48's Normal trailing level is missing from its Raw: duplicate), so an unstated level there is NEUTRAL.",
+    "event_blackouts": "WhisperTrades 'Avoid B days before to A days after FOMC' is AVOID_FOMC with FOMC_DAYS_BEFORE B and FOMC_DAYS_AFTER A (0 / 0 = the decision day only); the same for CPI and NFP.",
+    "timed_exit": "A clock-time exit ('flat 3:45pm') is EXIT_TIME, also the end of the entry window.",
+    "counts": "DAILY_SMA_DAYS counts NYSE market days (completed closes before the session); EMA_CROSS_FAST / EMA_CROSS_SLOW count 5-minute bars.",
+    "bundled_market_data": "DAILY_SMA_*, DAILY_RSI_*, IV_RANK_* and EMA_CROSS_* read market data bundled into the generated code (raw Cboe SPX and VIX closes and SPX EMA seeds derived from free intraday data; sources, coverage and refresh in docs/market_data.md). It is for private backtesting only: code that embeds the data starts with '# Bundled market data: SPX (c) S&P Dow Jones Indices, VIX (c) Cboe - private backtesting only.' A session outside the bundled dates follows OUTSIDE_MARKET_DATA (default SKIP_SESSION: no entry, logged once as market_data_gap); validation warns once the data ended more than 7 days before today. The app keeps the data current (the Market data panel's Refresh, and a refresh at startup when the data is behind).",
+    "proxies": "WhisperTrades 'N-day SMA' is DAILY_SMA_DAYS N with DAILY_SMA_MODE ABOVE / BELOW and DAILY_SMA_PCT: the mean of the N completed NYSE market-day closes before the session (true market days, not the platform's sessions, whose ctx.prev_spx_close() is an older close on 62 sessions) against the live SPX, inclusive ('Underlying 0.20% above 8-day SMA' = DAILY_SMA_DAYS 8, ABOVE, DAILY_SMA_PCT 0.2). 'IV Rank' is IV_RANK_MIN / IV_RANK_MAX on a VIX proxy: (live VIX - low) / (high - low) x 100 with the lowest / highest VIX close of the 252 market days before the session (WhisperTrades ranks the chain's own IV, whose wider range selects other days). An IV level ('Under 37.0% IV', 'IV (max)') is the option chain's IV: IV_MIN / IV_MAX with IV_SOURCE ATM_0DTE, the live ATM implied volatility on WhisperTrades' convention ('current at-the-money IV', 'Bisection method', 'actual time to expiration'): the Black-Scholes IV of the ATM straddle mid with the real SPX and strike and the actual time to the close in calendar years, solved to convergence. Annualised over calendar time it reads about 2x the VIX on real quotes; the chain is read only inside the entry window (never before 09:31). IV_SOURCE VIX would compare the live VIX.",
+    "ema_crossover": "A fast / slow EMA crossover on 5-minute bars is EMA_CROSS_FAST / EMA_CROSS_SLOW (bars), EMA_CROSS_THRESHOLD_PCT and EMA_CROSS_DIRECTION: both EMAs continue at the open from bundled per-session seeds (ctx.state does not carry over between sessions) and an entry needs a fresh crossover, the banded state flipping on a bar that closes inside the entry window; one crossover opens at most one position (a later slot needs a later crossover). Each session's seed tier (exact_5m from real 5-minute bars, yahoo_60m / duka_60m modelled from hourly OHLC paths) is logged once as ema_seed; the measured fidelity per tier is in the definition notes and docs/market_data.md.",
+    "strike_rules": "WhisperTrades 'OTM Strike Distance (%)' is SHORT_PUT_OTM_PCT / SHORT_CALL_OTM_PCT: the listed strike nearest SPX -/+ that percent of spot (0 = the strike nearest spot; the generated code scans the option chain for it rather than relying on ctx.find_strike_by_offset, whose rounding is undocumented). 'Strikes placed at expected move' is SHORT_EM_PCT 100 (percent of the live ctx.expected_move() at entry) with SHORT_EM_RULE BREAKEVENS (the breakevens, short strike -/+ the total credit, nearest SPX -/+ the move on either side of it, the put and the call chosen independently) or STRIKES (the short strikes there).",
+    "itm_stop": "WhisperTrades 'ITM Stop (%)' is ITM_STOP_PCT, read as the percent of SPX beyond a short strike, in the money: puts (strike - SPX) / SPX x 100 >= X, calls (SPX - strike) / SPX x 100 >= X; a monitored stop (stop sensitivity and the stop times apply); 0 or empty = off, like the other optional stops.",
+    "naked_shorts": "The platform has no naked shorts: a WhisperTrades bot-settings naked short gets a $0.05-premium long wing (the IRA bots' defined-risk convention); a naked short of the prose and sweep-table docs gets a one-strike (5-point) wing, the same as a source without a wing width (the 50-strategies 0DTE ATM straddle gets 50-point wings, the WING_WIDTH maximum)."
+  },
+  "strategies": [
+    {
+      "strategy_id": "ccs_25_55_1015",
+      "name": "CCS 10:15 & 10:30 - 25/55 Delta 0DTE",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_ira_bots.md",
+        "section": "### 24. IRA CCS 10:15 & 10:30 - 25/55Δ 75SL 50t40 0DTE"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "10:15",
+        "ENTRY_TIME_END": "10:21",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "ccs",
+        "SHORT_CALL_DELTA": 0.25,
+        "LONG_CALL_METHOD": "PREMIUM",
+        "LONG_CALL_VALUE": 0.1,
+        "MAX_SPREAD_WIDTH": 300,
+        "PREMIUM_STOP": 0.05,
+        "STOP_LOSS_PCT": 75.0,
+        "SHORT_DELTA_STOP": 0.55,
+        "STOP_SENSITIVITY": "AGGRESSIVE",
+        "EXIT_METHOD": "trailing_profit",
+        "ARM_PCT": 50.0,
+        "TRAIL_PCT": 40.0,
+        "TRAIL_SENSITIVITY": "AGGRESSIVE"
+      },
+      "notes": "The '& HH:MM' second time in the bot name is not a setting; the bot's Earliest/Latest Time of Day window is used. '55' is the delta stop, the long leg is the spread's target-premium strike."
+    },
+    {
+      "strategy_id": "ccs_25_60_open",
+      "name": "CCS 25/60 -0.2% from open 50 trail 40",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_ira_bots.md",
+        "section": "### 16. IRA CCS 25/60 -0.2% from open 50 trail 40"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "09:35",
+        "ENTRY_TIME_END": "11:01",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "ccs",
+        "SHORT_CALL_DELTA": 0.25,
+        "SHORT_CALL_DELTA_MIN": 0.1,
+        "SHORT_CALL_DELTA_MAX": 0.26,
+        "LONG_CALL_METHOD": "PREMIUM",
+        "LONG_CALL_VALUE": 0.05,
+        "MAX_SPREAD_WIDTH": 300,
+        "MOVE_FROM_OPEN_MAX": -0.2,
+        "PREMIUM_STOP": 0.05,
+        "STOP_LOSS_PCT": 200.0,
+        "SHORT_DELTA_STOP": 0.6,
+        "STOP_SENSITIVITY": "AGGRESSIVE",
+        "EXIT_METHOD": "trailing_profit",
+        "ARM_PCT": 50.0,
+        "TRAIL_PCT": 40.0,
+        "TRAIL_SENSITIVITY": "AGGRESSIVE",
+        "CLOSE_SHORT_ONLY": true
+      },
+      "notes": "No opening-range filter in the source: plain time window plus 'Max % From Open -0.20%'."
+    },
+    {
+      "strategy_id": "ic_0356",
+      "name": "IC 03:56 0DTE 2 of 2",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_ira_bots.md",
+        "section": "### 32. IRA IC 03:56 0DTE 2 of 2"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "15:56",
+        "ENTRY_TIME_END": "15:59",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "ic",
+        "SHORT_PUT_DELTA": 0.15,
+        "SHORT_CALL_DELTA": 0.2,
+        "LONG_PUT_METHOD": "PREMIUM",
+        "LONG_PUT_VALUE": 0.05,
+        "LONG_CALL_METHOD": "PREMIUM",
+        "LONG_CALL_VALUE": 0.05,
+        "MAX_SPREAD_WIDTH": 60,
+        "PREMIUM_MIN": 0.25,
+        "STOP_LOSS_PCT": 100.0,
+        "STOP_SENSITIVITY": "AGGRESSIVE",
+        "CLOSE_SHORT_ONLY": true
+      },
+      "notes": "Latest Time of Day 3:58 PM is ENTRY_TIME_END 15:59 (exclusive), the platform's last minute."
+    },
+    {
+      "strategy_id": "lib_0dte_35orb_pcs",
+      "name": "0 DTE 11:00 AM ORB PCS comparison - 50/80Δ 50t40 200",
+      "signal_type": "orb",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "## 9. 0 DTE 35Δ 11:00 AM ORB PCS comparison",
+        "quote": "0 DTE 50/80Δ ORB PCS 50t40 200"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "11:01",
+        "ENTRY_TIME_END": "15:01",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "pcs",
+        "SHORT_PUT_DELTA": 0.5,
+        "LONG_PUT_METHOD": "PREMIUM",
+        "LONG_PUT_VALUE": 0.05,
+        "MAX_SPREAD_WIDTH": 300,
+        "ORB_FIRST_BAR": "09:31",
+        "ORB_RANGE_END": "11:00",
+        "ORB_PADDING_PCT": 0.01,
+        "ORB_DIRECTION": "UP",
+        "ORB_CONFIRMATION_CANDLES": 1,
+        "ORB_CANDLE_MINUTES": 1,
+        "DAILY_SMA_DAYS": 8,
+        "DAILY_SMA_MODE": "ABOVE",
+        "DAILY_SMA_PCT": 0.01,
+        "AVOID_FOMC": true,
+        "FOMC_DAYS_BEFORE": 0,
+        "FOMC_DAYS_AFTER": 0,
+        "PREMIUM_STOP": 0.05,
+        "STOP_LOSS_PCT": 200.0,
+        "SHORT_DELTA_STOP": 0.8,
+        "STOP_SENSITIVITY": "SUPER_AGGRESSIVE",
+        "EXIT_METHOD": "trailing_profit",
+        "ARM_PCT": 50.0,
+        "TRAIL_PCT": 40.0,
+        "TRAIL_SENSITIVITY": "NEUTRAL"
+      },
+      "notes": "The id is kept for database continuity: this is variant 4 of the section 9 comparison card, the 50/80Δ ORB PCS with a 200% stop (not the 35Δ one). Variants 1 and 3 are duplicates of ira_orb_pcs_30_60 and whisper_orb_pcs_35d_no_trail, variant 2 is whisper_orb_pcs_35d_1100 and variant 5 (150% stop) is lib_0dte_50orb_pcs_150. 'Underlying 0.01% above 8-day SMA' = DAILY_SMA_DAYS 8, DAILY_SMA_MODE ABOVE, DAILY_SMA_PCT 0.01: SPX at least 0.01% above the mean of the 8 completed market-day closes before the session (bundled Cboe closes). Embeds bundled market data (private backtesting only); a session outside the bundled dates is skipped (OUTSIDE_MARKET_DATA)."
+    },
+    {
+      "strategy_id": "lib_0dte_call_orb_high",
+      "name": "0-DTE Call Spread 50D/35w ORB(high)",
+      "signal_type": "orb",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "## 6. 0-DTE Call Spread 50D/35w ORB(high) with >5 sma"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "09:45",
+        "ENTRY_TIME_END": "14:01",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "call_debit_spread",
+        "SHORT_CALL_DELTA": 0.5,
+        "LONG_CALL_METHOD": "WIDTH",
+        "LONG_CALL_VALUE": 35.0,
+        "ORB_FIRST_BAR": "09:31",
+        "ORB_RANGE_END": "09:45",
+        "ORB_PADDING_PCT": 0.01,
+        "ORB_DIRECTION": "UP",
+        "ORB_CONFIRMATION_CANDLES": 1,
+        "ORB_CANDLE_MINUTES": 1,
+        "DAILY_SMA_DAYS": 5,
+        "DAILY_SMA_MODE": "ABOVE",
+        "DAILY_SMA_PCT": 0.01
+      },
+      "notes": "Bought call at 0.50 delta (SHORT_CALL_DELTA is the anchor-leg delta of a debit spread), sold call 35 points higher; break 0.01% above the 09:31-09:45 high, entries 09:45-14:00. No exits in the source: held to settlement. Section 5 (same title plus '| LSE Updates') is the Tuesday-Friday variant gated on total GEX, which the platform cannot provide, so section 6 is the expressible source. 'Underlying 0.01% above 5-day SMA' = DAILY_SMA_DAYS 5, DAILY_SMA_MODE ABOVE, DAILY_SMA_PCT 0.01: SPX at least 0.01% above the mean of the 5 completed market-day closes before the session (bundled Cboe closes). Embeds bundled market data (private backtesting only); a session outside the bundled dates is skipped (OUTSIDE_MARKET_DATA)."
+    },
+    {
+      "strategy_id": "lib_230_0dte_put",
+      "name": "2:30 0DTE Put 2.2D/2000% (defined-risk adaptation)",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "## 26. 2:30 0DTE Put 2.2D/2000%, No SMA, No IV"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "14:30",
+        "ENTRY_TIME_END": "15:16",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "pcs",
+        "SHORT_PUT_DELTA": 0.022,
+        "LONG_PUT_METHOD": "PREMIUM",
+        "LONG_PUT_VALUE": 0.05,
+        "STOP_LOSS_PCT": 2000.0,
+        "STOP_SENSITIVITY": "NEUTRAL"
+      },
+      "unsupported": [
+        "Naked Short Put: not available on the 0dtespx platform (no naked shorts), so a $0.05-premium long wing is added (the IRA bots' defined-risk convention); credit and stop base are the spread's",
+        "20.0% notional withheld sizing: not available on the 0dtespx platform (no account equity; sizing is a fixed contract count), so 1 contract is used"
+      ],
+      "notes": "2.2D = 0.022 delta, 2000%/1400%/1800% = STOP_LOSS_PCT of the credit; no profit target. 'Sequential (1 max entries per day)' with '1 minute between trades' is one entry per day (MAX_DAILY_TRADES 1); the 1-minute cooldown can never apply, so no MINUTES_BETWEEN_POSITIONS is written."
+    },
+    {
+      "strategy_id": "orb_ccs_30_60",
+      "name": "0DTE 30/60 CCS 50t40 200 VIX<20 -0.2% from open",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_ira_bots.md",
+        "section": "### 49. IRA 0DTE 30/60 ORB CCS 50t40 200 VIX_IVR<20 -0.2"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "09:35",
+        "ENTRY_TIME_END": "11:01",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "ccs",
+        "SHORT_CALL_DELTA": 0.3,
+        "LONG_CALL_METHOD": "PREMIUM",
+        "LONG_CALL_VALUE": 0.05,
+        "MAX_SPREAD_WIDTH": 300,
+        "IV_RANK_MAX": 20.0,
+        "VIX_MAX": 20.0,
+        "MOVE_FROM_OPEN_MAX": -0.2,
+        "AVOID_FOMC": true,
+        "FOMC_DAYS_BEFORE": 0,
+        "FOMC_DAYS_AFTER": 0,
+        "PREMIUM_STOP": 0.05,
+        "STOP_LOSS_PCT": 200.0,
+        "SHORT_DELTA_STOP": 0.6,
+        "STOP_SENSITIVITY": "SUPER_AGGRESSIVE",
+        "EXIT_METHOD": "trailing_profit",
+        "ARM_PCT": 50.0,
+        "TRAIL_PCT": 40.0,
+        "TRAIL_SENSITIVITY": "NEUTRAL"
+      },
+      "notes": "Despite 'ORB' in the bot name the source has no opening-range setting. 'Max IV Rank 20' = IV_RANK_MAX 20: the IV rank is a VIX proxy, (live VIX - low) / (high - low) x 100 over the 252 VIX closes before the session; WhisperTrades ranks the 0DTE chain's own IV, whose wider range selects other days. Embeds bundled market data (private backtesting only); a session outside the bundled dates is skipped (OUTSIDE_MARKET_DATA). Max VIX 20 is kept: over the bundled sessions the rank cap is VIX 13.83-21.97, so either bound can be the tighter one."
+    },
+    {
+      "strategy_id": "orb_short_call_0dte",
+      "name": "0DTE Opening Range Breakout Short Call",
+      "signal_type": "orb_fade",
+      "source": {
+        "doc": "whispertrades_docs/10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md",
+        "section": "## Strategy 3: Opening Range Breakout (ORB) Short Call"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "09:45",
+        "ENTRY_TIME_END": "10:16",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "ccs",
+        "SHORT_CALL_DELTA": 0.25,
+        "LONG_CALL_METHOD": "WIDTH",
+        "LONG_CALL_VALUE": 5.0,
+        "ORB_FIRST_BAR": "09:31",
+        "ORB_RANGE_END": "09:45",
+        "ORB_FADE_PCT": 0.05,
+        "ORB_FADE_BEFORE": "10:16",
+        "ORB_DIRECTION": "UP",
+        "ORB_CONFIRMATION_CANDLES": 1,
+        "ORB_CANDLE_MINUTES": 1,
+        "PROFIT_TARGET_PCT": 25.0
+      },
+      "unsupported": [
+        "Naked short call: not available on the 0dtespx platform (no naked shorts), so a 5-point call credit spread is used"
+      ],
+      "notes": "Selling calls after price breaks above the first-15-minute high fades the upside extension: orb_fade with a call credit spread (signal_type orb would trade a bearish structure on downside breaks only). Range 09:31-09:45 ('first 15 minutes'), 'From Today's High' 0.05% is ORB_FADE_PCT, latest entry 10:15 gives ORB_FADE_BEFORE and ENTRY_TIME_END 10:16 (exclusive); no stop and no entry count in the source (one entry per day). Previously encoded as signal_type orb with ORB_PADDING_PCT and ORB_DIRECTION=UP, which the generator rejects as contradictory."
+    },
+    {
+      "strategy_id": "orb_vix_pcs_v1",
+      "name": "ORB VIX-Filtered Short Put Credit Spread",
+      "signal_type": "orb_dual_side",
+      "source": {
+        "doc": "SPX_Backtester/backtester_prompt.md",
+        "section": "### Starter Schema Example: `samples/orb_vix_pcs_single.json`",
+        "quote": "\"id\": \"orb_vix_pcs_v1\","
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "09:31",
+        "ENTRY_TIME_END": "15:59",
+        "STRUCTURE": "pcs",
+        "VIX_MIN": 12.0,
+        "VIX_MAX": 20.0,
+        "SHORT_PUT_DELTA": 0.25,
+        "LONG_PUT_METHOD": "DELTA",
+        "LONG_PUT_VALUE": 0.15,
+        "PROFIT_TARGET_PCT": 100.0,
+        "STOP_LOSS_PCT": 200.0,
+        "EXIT_METHOD": "trailing_profit",
+        "ARM_PCT": 50.0,
+        "TRAIL_PCT": 40.0,
+        "SHORT_DELTA_STOP": 0.55,
+        "CLOSE_SHORT_ONLY": true,
+        "ENABLE_LOWER": true,
+        "ENABLE_UPPER": true,
+        "MAX_VALID_TRIGGERS": 2,
+        "MAX_LOWER_TRIGGERS": 1,
+        "MAX_UPPER_TRIGGERS": 1,
+        "LOWER_RANGE_END": "10:00",
+        "LOWER_FIRST_BAR": "10:05",
+        "LOWER_CANDLE_CLOSE": 5,
+        "LOWER_PADDING_PCT": 0.01,
+        "LOWER_CONFIRMATION_CANDLES": 2,
+        "UPPER_RANGE_END": "11:00",
+        "UPPER_FIRST_BAR": "11:05",
+        "UPPER_CANDLE_CLOSE": 5,
+        "UPPER_PADDING_PCT": 0.0,
+        "UPPER_CONFIRMATION_CANDLES": 1
+      },
+      "notes": "Specification example, values copied verbatim. X_RANGE_END closes each opening range (09:31..X_RANGE_END); X_FIRST_BAR is the earliest breakout evaluation (known-good example docs/reference/orb_dual_side_known_working.star). Legacy USE_TRAILING_STOP=true + ARM/TRAIL is written as EXIT_METHOD=trailing_profit per the contract. The example sets no MAX_DAILY_TRADES: each valid trigger opens one position, capped by MAX_VALID_TRIGGERS. STRUCTURE pcs is used by both sides as written, so the lower side sells puts on a breakdown (counter-trend); the generator reports it as a warning."
+    },
+    {
+      "strategy_id": "pcs_25_55_0130",
+      "name": "PCS 01:30 & 02:00 - 25/55 Delta 0DTE",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_ira_bots.md",
+        "section": "### 12. IRA PCS 01:30 & 02:00 - 25/55Δ 0DTE"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "13:30",
+        "ENTRY_TIME_END": "13:36",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "pcs",
+        "SHORT_PUT_DELTA": 0.25,
+        "LONG_PUT_METHOD": "PREMIUM",
+        "LONG_PUT_VALUE": 0.05,
+        "MAX_SPREAD_WIDTH": 300,
+        "PREMIUM_STOP": 0.05,
+        "STOP_LOSS_PCT": 75.0,
+        "SHORT_DELTA_STOP": 0.55,
+        "STOP_SENSITIVITY": "AGGRESSIVE",
+        "EXIT_METHOD": "trailing_profit",
+        "ARM_PCT": 50.0,
+        "TRAIL_PCT": 40.0,
+        "TRAIL_SENSITIVITY": "AGGRESSIVE"
+      },
+      "notes": "The '& HH:MM' second time in the bot name is not a setting; the bot's Earliest/Latest Time of Day window is used. '55' is the delta stop, the long leg is the spread's target-premium strike."
+    },
+    {
+      "strategy_id": "pcs_25_55_1100",
+      "name": "PCS 11:00 & 11:15 - 25/55 Delta 0DTE",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_ira_bots.md",
+        "section": "### 8. IRA PCS 11:00 & 11:15 - 25/55Δ 0DTE"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "11:00",
+        "ENTRY_TIME_END": "11:06",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "pcs",
+        "SHORT_PUT_DELTA": 0.25,
+        "LONG_PUT_METHOD": "PREMIUM",
+        "LONG_PUT_VALUE": 0.1,
+        "MAX_SPREAD_WIDTH": 300,
+        "PREMIUM_STOP": 0.05,
+        "STOP_LOSS_PCT": 75.0,
+        "SHORT_DELTA_STOP": 0.55,
+        "STOP_SENSITIVITY": "AGGRESSIVE",
+        "EXIT_METHOD": "trailing_profit",
+        "ARM_PCT": 50.0,
+        "TRAIL_PCT": 40.0,
+        "TRAIL_SENSITIVITY": "AGGRESSIVE",
+        "CLOSE_SHORT_ONLY": true
+      },
+      "notes": "The '& HH:MM' second time in the bot name is not a setting; the bot's Earliest/Latest Time of Day window is used. '55' is the delta stop, the long leg is the spread's target-premium strike."
+    },
+    {
+      "strategy_id": "pcs_30_60_0356",
+      "name": "PCS - 03:56 PCS 30/60 Delta 0DTE 2 of 2",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_ira_bots.md",
+        "section": "### 47. IRA PCS - 03:56 PCS 30/60Δ 0DTE 2 of 2"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "15:56",
+        "ENTRY_TIME_END": "15:59",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "pcs",
+        "SHORT_PUT_DELTA": 0.3,
+        "SHORT_PUT_DELTA_MAX": 0.45,
+        "LONG_PUT_METHOD": "PREMIUM",
+        "LONG_PUT_VALUE": 0.05,
+        "MAX_SPREAD_WIDTH": 300,
+        "PREMIUM_MIN": 0.25,
+        "PREMIUM_STOP": 0.05,
+        "SHORT_DELTA_STOP": 0.6,
+        "STOP_SENSITIVITY": "AGGRESSIVE",
+        "CLOSE_SHORT_ONLY": true
+      },
+      "notes": "Latest Time of Day 3:58 PM is ENTRY_TIME_END 15:59 (exclusive), the platform's last minute."
+    },
+    {
+      "strategy_id": "whisper_benchmark_1200_ccs",
+      "name": "Whisper Benchmark 12:00 PM 10Δ/50Δ CCS",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "### Variant 5: 12:00 PM 10Δ / 50Δ CCS SPXW Call Credit Spread 1x contract"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "12:00",
+        "ENTRY_TIME_END": "12:01",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "ccs",
+        "SHORT_CALL_DELTA": 0.1,
+        "SPREAD_WIDTH_PCT": 2.0,
+        "PREMIUM_STOP": 0.05,
+        "SHORT_DELTA_STOP": 0.5,
+        "STOP_SENSITIVITY": "AGGRESSIVE"
+      },
+      "notes": "WhisperTrades benchmark variant 5: a single entry at 12:00 PM, 2%-of-strike wings, closed at $0.05; a 0.5 delta stop; no profit-target %."
+    },
+    {
+      "strategy_id": "whisper_benchmark_1300_pcs",
+      "name": "Whisper Benchmark 1:00 PM 15Δ/300% PCS",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "### Variant 8: 1:00 PM 15Δ / 300% PCS SPXW Put Credit Spread 1x contract"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "13:00",
+        "ENTRY_TIME_END": "13:01",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "pcs",
+        "SHORT_PUT_DELTA": 0.15,
+        "SPREAD_WIDTH_PCT": 2.0,
+        "PREMIUM_STOP": 0.05,
+        "STOP_LOSS_PCT": 300.0,
+        "STOP_SENSITIVITY": "AGGRESSIVE"
+      },
+      "notes": "WhisperTrades benchmark variant 8: a single entry at 1:00 PM, 2%-of-strike wings, closed at $0.05; a 300% stop; no profit-target %."
+    },
+    {
+      "strategy_id": "whisper_ccs_25_60_open_trail",
+      "name": "Whisper CCS 25/60 -0.2% from open 200SL 50t40",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "## 10. -0.2 from open 25/60 200SL vs trailing",
+        "quote": "25/60 50t40 200sl 50t40 SPXW"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "09:32",
+        "ENTRY_TIME_END": "11:01",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "ccs",
+        "SHORT_CALL_DELTA": 0.25,
+        "LONG_CALL_METHOD": "PREMIUM",
+        "LONG_CALL_VALUE": 0.1,
+        "MAX_SPREAD_WIDTH": 300,
+        "MOVE_FROM_OPEN_MAX": -0.2,
+        "PREMIUM_STOP": 0.05,
+        "STOP_LOSS_PCT": 200.0,
+        "SHORT_DELTA_STOP": 0.6,
+        "STOP_SENSITIVITY": "NEUTRAL",
+        "EXIT_METHOD": "trailing_profit",
+        "ARM_PCT": 50.0,
+        "TRAIL_PCT": 40.0,
+        "TRAIL_SENSITIVITY": "NEUTRAL",
+        "CLOSE_SHORT_ONLY": true
+      },
+      "notes": "Like IRA bot #16 (ira_ccs_25_60_open) but entering from 9:32 AM, with a 200% stop."
+    },
+    {
+      "strategy_id": "whisper_time_30pm_10d55_pcs",
+      "name": "Whisper 3:00 PM 10Δ/55Δ PCS",
+      "signal_type": "time",
+      "source": {
+        "doc": "whispertrades_docs/whispertrades_bot_settings.md",
+        "section": "## 7. 0 DTE 3:00 PM 18Δ|60Δ CCS 10Δ|55Δ PCS",
+        "quote": "3:00 PM 10Δ / 55Δ PCS SPXW Put Credit Spread 1x contract"
+      },
+      "parameters": {
+        "DAYS_OF_WEEK": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "ENTRY_TIME_START": "15:00",
+        "ENTRY_TIME_END": "15:01",
+        "MAX_DAILY_TRADES": 1,
+        "STRUCTURE": "pcs",
+        "SHORT_PUT_DELTA": 0.1,
+        "SPREAD_WIDTH_PCT": 2.0,
+        "PREMIUM_STOP": 0.05,
+        "SHORT_DELTA_STOP": 0.55,
+        "STOP_SENSITIVITY": "AGGRESSIVE"
+      },
+      "notes": "'55Δ' is the delta stop. No stop-loss % or profit-target % in the source."
+    }
+  ]
+}

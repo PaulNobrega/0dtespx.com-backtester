@@ -17,7 +17,7 @@ Example usage:
 __version__ = "0.1.0"
 
 from .auth import AuthManager, CredentialStore, FernetCredentialStore
-from .client import DteSpxClient
+from .client import DteSpxClient, is_capacity_error
 from .exceptions import (
     ApiError,
     AuthError,
@@ -38,6 +38,7 @@ from .models import (
 __all__ = [
     "DteSpxClient",
     "MockDteSpxClient",
+    "is_capacity_error",
     "AuthManager",
     "CredentialStore",
     "FernetCredentialStore",

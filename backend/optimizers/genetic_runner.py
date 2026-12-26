@@ -1,35 +1,60 @@
-"""Genetic algorithm optimizer."""
+"""Genetic algorithm over a :class:`ParamSpace` (single- or multi-objective).
+
+Design (generational GA with an elite archive):
+
+* Generation 1 is ``population_size`` distinct random candidates.
+* Every later generation is ``population_size`` *new* candidates (never one
+  already evaluated) bred from a parent pool = the previous generation plus
+  the ``elitism_size`` best candidates evaluated so far. Elites therefore keep
+  breeding without spending budget on re-evaluation; ``elitism_size`` is
+  clamped to ``population_size - 1``.
+* Parents are chosen by tournament. Single objective: higher oriented fitness
+  wins (the objective negated when minimising). Two or more objectives:
+  NSGA-II ordering, lower Pareto rank first, then larger crowding distance.
+* Uniform crossover; mutation moves an ordered (numeric or clock-time) gene to a nearby
+  value and resets a categorical gene to a different value.
+* A failed candidate (``None`` values) ranks below every successful one; its
+  result row keeps ``objective_score=None`` (no sentinel scores).
+* Stops at the trial budget, after ``generations``, when the space has no
+  unseen candidate left, or on cancel. All randomness comes from
+  ``random.Random(seed)``.
+"""
+
+from __future__ import annotations
 
 import asyncio
-import itertools
-import json
 import math
 import random
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
-from .base import EvaluationCallback, Optimizer, ProgressCallback
-from .grid import GridSearchOptimizer
+from . import pareto
+from .base import EvaluationCallback, Optimizer, ProgressCallback, evaluate_concurrently, is_cancelled
+from .params import default_population
+from .space import ParamSpace
+
+Genome = tuple[int, ...]
 
 
 class GeneticOptimizer(Optimizer):
-    """Fitness-driven genetic search over discrete parameter ranges."""
+    """Fitness-driven genetic search; see the module docstring."""
 
-    MAX_TRIALS_CAP = 5000
+    name = "genetic"
 
     def __init__(
         self,
-        population_size: int = 50,
-        generations: int = 100,
+        population_size: Optional[int] = None,
+        generations: Optional[int] = None,
         crossover_rate: float = 0.8,
         mutation_rate: float = 0.1,
-        elitism_size: int = 5,
+        elitism_size: int = 2,
         tournament_size: int = 3,
-        param_overrides: Optional[dict[str, Any]] = None,
-        override_only: bool = False,
-        cancel_event: Optional[asyncio.Event] = None,
+        seed: Optional[int] = None,
     ):
-        if population_size < 1 or generations < 1:
-            raise ValueError("Genetic population_size and generations must be at least 1.")
+        super().__init__()
+        if population_size is not None and population_size < 2:
+            raise ValueError("Genetic population_size must be at least 2.")
+        if generations is not None and generations < 1:
+            raise ValueError("Genetic generations must be at least 1.")
         if not 0 <= crossover_rate <= 1 or not 0 <= mutation_rate <= 1:
             raise ValueError("Genetic crossover_rate and mutation_rate must be between 0 and 1.")
         if elitism_size < 0 or tournament_size < 1:
@@ -40,171 +65,162 @@ class GeneticOptimizer(Optimizer):
         self.mutation_rate = mutation_rate
         self.elitism_size = elitism_size
         self.tournament_size = tournament_size
-        self.param_overrides = param_overrides or {}
-        self.override_only = override_only
-        self.cancel_event = cancel_event
+        self.seed = seed
+        self.rng = random.Random(seed)
+        self.generations_run = 0
+
+    # -- fitness ----------------------------------------------------------
+
+    def _rank_keys(
+        self, keys: Sequence[Genome], fitness: dict[Genome, Optional[list[float]]], objectives
+    ) -> dict[Genome, tuple]:
+        """Sort key per genome: smaller is better."""
+        points = [pareto.orient(fitness[k], objectives) for k in keys]
+        order: dict[Genome, tuple] = {}
+        if len(objectives) == 1:
+            for k, p in zip(keys, points):
+                order[k] = (0, -p[0]) if p is not None else (1, 0.0)
+            return order
+        fronts = pareto.non_dominated_sort_points(points)
+        for rank, front in enumerate(fronts):
+            crowd = pareto.crowding_distance(front, points)
+            for i in front:
+                order[keys[i]] = (0, rank, -crowd[i])
+        for k, p in zip(keys, points):
+            if p is None:
+                order[k] = (1, math.inf, 0.0)
+        return order
+
+    def _tournament(self, pool: Sequence[Genome], order: dict[Genome, tuple]) -> Genome:
+        size = min(self.tournament_size, len(pool))
+        contenders = self.rng.sample(list(pool), size)
+        return min(contenders, key=lambda g: (order[g], g))
+
+    # -- variation --------------------------------------------------------
+
+    def _mutate_gene(self, index: int, n: int, ordered: bool) -> int:
+        if n <= 1:
+            return index
+        if ordered:
+            reach = max(1, n // 10)
+            step = self.rng.randint(1, reach) * self.rng.choice((-1, 1))
+            return min(n - 1, max(0, index + step))
+        choice = self.rng.randrange(n - 1)
+        return choice if choice < index else choice + 1
+
+    def _child(self, a: Genome, b: Genome, space: ParamSpace) -> Genome:
+        genes = []
+        crossover = self.rng.random() < self.crossover_rate
+        for i, name in enumerate(space.names):
+            gene = (a if not crossover or self.rng.random() < 0.5 else b)[i]
+            if self.rng.random() < self.mutation_rate:
+                gene = self._mutate_gene(gene, len(space.values[name]), space.ordered[name])
+            genes.append(gene)
+        return tuple(genes)
+
+    def _random_unseen(self, space: ParamSpace, excluded: set[Genome], count: int) -> list[Genome]:
+        keys = {space.key(space.params_at(g)) for g in excluded}
+        out: list[Genome] = []
+        while len(out) < count:
+            params = space.random_unseen(self.rng, keys)
+            if params is None:
+                break
+            genome = space.indices_of(params)
+            keys.add(space.key(params))
+            out.append(genome)
+        return out
+
+    # -- loop -------------------------------------------------------------
+
+    def effective_population(self, budget: int) -> int:
+        """Population :meth:`optimize` uses for ``budget`` (see the module docstring)."""
+        return min(self.population_size or default_population(budget), max(1, budget))
+
+    def trial_bounds(self, space: ParamSpace, budget: int) -> tuple[int, int]:
+        """Generation 1 evaluates one population and every later one a full
+        population of new children, so the search evaluates
+        ``min(budget, population * generations)`` candidates (the budget when
+        ``generations`` is unset). Short generations are topped up with
+        random unseen candidates; in a space above
+        ``ParamSpace.random_unseen``'s enumeration limit that top-up is random
+        draws, whose failure (a smaller count) is vanishingly unlikely for
+        budgets up to MAX_TRIAL_BUDGET."""
+        budget = max(0, min(int(budget), space.size))
+        if self.generations is None:
+            return budget, budget
+        most = min(budget, self.effective_population(budget) * int(self.generations))
+        return most, most
 
     async def optimize(
         self,
-        strategy_ids: list[str],
-        objective_metric: str,
-        objective_direction: str,
-        budget_pct: float,
-        concurrency: int,
+        space: ParamSpace,
+        objectives: Sequence[dict[str, str]],
+        budget: int,
+        evaluate: EvaluationCallback,
+        *,
+        concurrency: int = 1,
         progress_callback: Optional[ProgressCallback] = None,
-        evaluation_callback: Optional[EvaluationCallback] = None,
+        cancel_event: Optional[asyncio.Event] = None,
     ) -> list[dict[str, Any]]:
-        if objective_direction not in {"maximize", "minimize"}:
-            raise ValueError(f"Unsupported objective direction: {objective_direction}")
+        if not objectives:
+            raise ValueError("At least one objective is required.")
+        budget = max(0, min(int(budget), space.size))
+        population_size = self.effective_population(budget)
+        self.population_size = population_size
+        elitism = max(0, min(self.elitism_size, population_size - 1))
+        self.elitism_size = elitism
+        width = max(1, int(concurrency))
 
-        param_space = self.get_param_space(strategy_ids)
-        total_combinations = self.estimate_total_combinations(strategy_ids)
-        if not param_space or total_combinations < 1:
-            raise ValueError("No valid sweep parameters were provided.")
-
-        trial_budget = min(
-            total_combinations,
-            self.MAX_TRIALS_CAP,
-            self.population_size * self.generations,
-            max(1, math.ceil(total_combinations * budget_pct / 100)),
-        )
-        population_size = min(self.population_size, trial_budget)
-        population = self._unique_random_population(param_space, population_size, set())
-        results: list[dict[str, Any]] = []
-        fitness: dict[str, float] = {}
-        candidates: dict[str, dict[str, Any]] = {}
-        maximize = objective_direction == "maximize"
-
-        for generation in range(self.generations):
-            if self.cancel_event is not None and self.cancel_event.is_set():
+        fitness: dict[Genome, Optional[list[float]]] = {}
+        population = [space.unravel(i) for i in self.rng.sample(range(space.size), population_size)]
+        generation = 0
+        while population and len(fitness) < budget:
+            if is_cancelled(cancel_event):
                 break
+            if self.generations is not None and generation >= self.generations:
+                break
+            generation += 1
+            self.generations_run = generation
+            todo = [g for g in population if g not in fitness][: budget - len(fitness)]
+            items = []
+            for offset, genome in enumerate(todo):
+                meta = {"trial_number": len(fitness) + offset + 1, "generation": generation}
+                items.append((space.params_at(genome), meta))
 
-            for individual in population:
-                key = self._candidate_key(individual)
-                if key in fitness:
-                    continue
-                score = await evaluation_callback(individual) if evaluation_callback else 0.0
-                failed = score is None
-                if failed:
-                    score = -1e100 if maximize else 1e100
-                fitness[key] = float(score)
-                candidates[key] = individual
-                results.append({
-                    "params": individual,
-                    "objective_score": score,
-                    "status": "failed" if failed else ("completed" if evaluation_callback else "pending"),
-                    "generation": generation + 1,
-                })
+            def record(index: int, result) -> None:
+                params, meta = items[index]
+                fitness[space.indices_of(params)] = result
+                self._record(params, result, meta)
                 if progress_callback:
-                    progress_callback(len(results), trial_budget)
-                if len(results) >= trial_budget:
-                    break
+                    progress_callback(len(fitness), budget)
 
-            if len(results) >= trial_budget:
+            # The whole generation through one sliding window: a slow backtest
+            # never idles the other slots (the barrier is between generations).
+            await evaluate_concurrently(evaluate, items, width, cancel_event, on_result=record)
+            if len(fitness) >= budget or is_cancelled(cancel_event):
                 break
 
-            ranked_keys = sorted(fitness, key=fitness.get, reverse=maximize)
-            if not ranked_keys:
+            archive = list(fitness)
+            order = self._rank_keys(archive, fitness, objectives)
+            elites = sorted(archive, key=lambda g: (order[g], g))[:elitism]
+            pool = list(dict.fromkeys([g for g in population if g in fitness] + elites))
+            if not pool:
                 break
-            elites = [candidates[key] for key in ranked_keys[:min(self.elitism_size, population_size)]]
-            next_population = list(elites)
+            size = min(population_size, budget - len(fitness))
+            children: list[Genome] = []
+            chosen: set[Genome] = set()
             attempts = 0
-            while len(next_population) < population_size and attempts < population_size * 50 + 100:
+            while len(children) < size and attempts < size * 50 + 100:
                 attempts += 1
-                parent_a = self._tournament_parent(ranked_keys, fitness, candidates, maximize)
-                parent_b = self._tournament_parent(ranked_keys, fitness, candidates, maximize)
-                child = self._make_child(parent_a, parent_b, param_space)
-                key = self._candidate_key(child)
-                if key not in fitness and all(self._candidate_key(item) != key for item in next_population):
-                    next_population.append(child)
-
-            if len(next_population) < population_size:
-                additional = self._unique_random_population(
-                    param_space,
-                    population_size - len(next_population),
-                    set(fitness) | {self._candidate_key(item) for item in next_population},
-                )
-                next_population.extend(additional)
-            if not any(self._candidate_key(item) not in fitness for item in next_population):
-                break
-            population = next_population
+                child = self._child(self._tournament(pool, order), self._tournament(pool, order), space)
+                if child not in fitness and child not in chosen:
+                    chosen.add(child)
+                    children.append(child)
+            if len(children) < size:
+                children.extend(self._random_unseen(space, set(fitness) | chosen, size - len(children)))
+            population = children
             await asyncio.sleep(0)
 
-        return results
-
-    def get_param_space(self, strategy_ids: list[str]) -> dict[str, list[Any]]:
-        return GridSearchOptimizer(
-            param_overrides=self.param_overrides,
-            override_only=self.override_only,
-        ).get_param_space(strategy_ids)
-
-    def estimate_total_combinations(self, strategy_ids: list[str]) -> int:
-        return GridSearchOptimizer(
-            param_overrides=self.param_overrides,
-            override_only=self.override_only,
-        ).estimate_total_combinations(strategy_ids)
-
-    def _initialize_population(self, param_space: dict[str, list[Any]], size: int) -> list[dict[str, Any]]:
-        return [
-            {name: random.choice(values) for name, values in param_space.items()}
-            for _ in range(size)
-        ]
-
-    def _unique_random_population(
-        self,
-        param_space: dict[str, list[Any]],
-        size: int,
-        excluded: set[str],
-    ) -> list[dict[str, Any]]:
-        population: list[dict[str, Any]] = []
-        keys = set(excluded)
-        for _ in range(size * 50 + 100):
-            individual = {name: random.choice(values) for name, values in param_space.items()}
-            key = self._candidate_key(individual)
-            if key not in keys:
-                keys.add(key)
-                population.append(individual)
-                if len(population) == size:
-                    return population
-
-        total = GridSearchOptimizer().estimate_total_combinations_from_space(param_space)
-        if total <= self.MAX_TRIALS_CAP:
-            for combination in itertools.product(*param_space.values()):
-                individual = dict(zip(param_space, combination))
-                key = self._candidate_key(individual)
-                if key not in keys:
-                    keys.add(key)
-                    population.append(individual)
-                    if len(population) == size:
-                        break
-        return population
-
-    def _tournament_parent(
-        self,
-        ranked_keys: list[str],
-        fitness: dict[str, float],
-        candidate_values: dict[str, dict[str, Any]],
-        maximize: bool,
-    ) -> dict[str, Any]:
-        tournament = random.sample(ranked_keys, min(self.tournament_size, len(ranked_keys)))
-        best = min(tournament, key=fitness.get) if not maximize else max(tournament, key=fitness.get)
-        return candidate_values[best]
-
-    def _make_child(
-        self,
-        parent_a: dict[str, Any],
-        parent_b: dict[str, Any],
-        param_space: dict[str, list[Any]],
-    ) -> dict[str, Any]:
-        child = {}
-        crossover = random.random() < self.crossover_rate
-        for name, values in param_space.items():
-            value = (parent_a if not crossover or random.random() < 0.5 else parent_b)[name]
-            if random.random() < self.mutation_rate:
-                value = random.choice(values)
-            child[name] = value
-        return child
-
-    def _candidate_key(self, candidate: dict[str, Any]) -> str:
-        return json.dumps(candidate, sort_keys=True, separators=(",", ":"), default=str)
-
+        if progress_callback and len(fitness) < budget:
+            progress_callback(len(fitness), len(fitness))
+        return self.results

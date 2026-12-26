@@ -1,22 +1,16 @@
 # WhisperTrades IRA Bots - Parameters
 
-Scraped from https://whispertrades.com/bots (authenticated).
-Only IRA-account bots are included (ROTH and TRADE accounts are near-identical copies).
+WhisperTrades IRA-style bot parameter sets used as strategy sources. Account-specific fields (broker connection, live/paper mode, status, contract quantity, portfolio allocation) have been removed.
 Total bots in export: 49 IRA bots.
 
 ### 1. IRA PCS - 15/60Δ 1DTE
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 4 |
@@ -221,15 +215,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 1 |
@@ -434,15 +423,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 4 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 5 |
@@ -647,15 +631,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -860,15 +839,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 3 |
@@ -1073,15 +1047,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -1286,15 +1255,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -1499,15 +1463,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -1712,15 +1671,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -1925,15 +1879,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -2138,15 +2087,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -2351,15 +2295,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -2564,15 +2503,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -2777,15 +2711,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 3 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -2990,15 +2919,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Enabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 2 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 4 |
@@ -3203,15 +3127,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 2 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 1 |
@@ -3416,15 +3335,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Long Put |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 2 |
@@ -3629,15 +3543,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 2 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 1 |
@@ -3842,15 +3751,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -4055,15 +3959,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -4268,15 +4167,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Weekly |
 | Allocation | Contract Quantity |
-| Contract Quantity | 4 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 5 |
@@ -4481,15 +4375,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -4694,15 +4583,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -4907,15 +4791,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -5120,15 +4999,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -5333,15 +5207,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -5546,15 +5415,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -5759,15 +5623,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -5972,15 +5831,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -6185,15 +6039,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Weekly |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 1 |
@@ -6398,15 +6247,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Short Iron Condor |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 6 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -6611,15 +6455,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Short Iron Condor |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 2 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -6824,15 +6663,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 1 |
@@ -7037,15 +6871,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Sequential |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions |  |
@@ -7250,15 +7079,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Sequential |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions |  |
@@ -7463,15 +7287,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Sequential |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions |  |
@@ -7676,15 +7495,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Sequential |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions |  |
@@ -7889,15 +7703,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 1 |
@@ -8102,15 +7911,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Sequential |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions |  |
@@ -8315,15 +8119,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Sequential |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions |  |
@@ -8528,15 +8327,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Sequential |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions |  |
@@ -8741,15 +8535,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 2 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 1 |
@@ -8954,15 +8743,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 2 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 1 |
@@ -9167,15 +8951,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 1 |
@@ -9380,15 +9159,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Sequential |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions |  |
@@ -9593,15 +9367,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Sequential |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions |  |
@@ -9806,15 +9575,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 1 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Aggressive |
 | Max Concurrent Positions | 5 |
@@ -10019,15 +9783,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Enabled |
 | Symbol | SPXW |
 | Type | Put Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 2 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 1 |
@@ -10232,15 +9991,10 @@ Total bots in export: 49 IRA bots.
 
 | Setting | Value |
 |---|---|
-| Broker | IRA_Schwab |
-| Live / Paper | Live |
-| Status | Disabled |
 | Symbol | SPXW |
 | Type | Call Credit Spread |
 | Frequency | Daily |
 | Allocation | Contract Quantity |
-| Contract Quantity | 2 |
-| Percent of Portfolio |  |
 | Leverage Amount |  |
 | Entry Speed | Normal |
 | Max Concurrent Positions | 1 |

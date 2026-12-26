@@ -10,23 +10,41 @@
     <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
     <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
     <link rel="apple-touch-icon" href="/static/stockbotoLogo.png">
+    <link rel="stylesheet" href="/static/market_data.css">
     <link rel="stylesheet" href="/static/styles.css">
-    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
 </head>
 <body>
+    <!-- Keyboard shortcut past the Strategy Library (one Tab stop per strategy button). -->
+    <a class="skip-link" id="skipToSweep" href="#sweepHeading" hidden>Skip to Sweep Builder</a>
+
     <!-- Top Bar -->
     <header class="top-bar">
         <div class="container top-bar-inner">
             <div class="brand">
                 <img src="/static/stockbotoLogo.png" alt="StockBot logo" class="brand-logo"
                      onerror="this.style.display='none'">
-                <h1>0DTE SPX Backtester</h1>
+                <h1>0DTESPX.com Backtester</h1>
             </div>
-            <div class="auth-status" id="authStatus">
-                <span class="status-indicator status-disconnected" id="statusIndicator"></span>
+            <div class="auth-status">
+                <!-- Market data (js/market_data_ui.js, GET /api/market-data): how far the bundled
+                     SPX / VIX data runs, the last refresh and the Refresh button. The panel hangs
+                     below the top bar and follows the button in the tab order. -->
+                <button class="md-chip md-loading" id="marketDataBtn" type="button"
+                        aria-expanded="false" aria-controls="marketDataPanel">
+                    <span class="md-dot" aria-hidden="true"></span>
+                    <span class="md-chip-label">Market data</span>
+                    <span class="md-chip-state" id="marketDataChipState">checking</span>
+                </button>
+                <section class="md-panel" id="marketDataPanel" aria-labelledby="marketDataTitle" hidden></section>
+                <!-- Always rendered (never inside the hidden panel), so refresh outcomes are announced. -->
+                <p class="sr-only" id="marketDataAnnounce" role="status" aria-live="polite"></p>
+                <!-- Platform reachability from GET /api/health (api_reachable), polled. -->
+                <span class="api-chip api-unknown" id="apiStatus" role="status" aria-live="polite"
+                      title="Checking the backend and the 0dtespx API...">API: checking</span>
+                <span class="status-indicator status-disconnected" id="statusIndicator" aria-hidden="true"></span>
                 <span id="authText">Not logged in</span>
-                <button class="btn btn-sm" id="loginBtn">Login</button>
-                <button class="btn btn-sm btn-secondary" id="logoutBtn" style="display:none;">Logout</button>
+                <button class="btn btn-sm" id="loginBtn" type="button">Login</button>
+                <button class="btn btn-sm btn-secondary" id="logoutBtn" type="button" style="display:none;">Logout</button>
             </div>
         </div>
     </header>
@@ -41,34 +59,37 @@
 
     <main class="container">
         <!-- Login Panel (hidden while logged in) -->
-        <section class="panel" id="loginPanel">
-            <h2>Login to 0DTE SPX API</h2>
+        <section class="panel" id="loginPanel" aria-labelledby="loginHeading">
+            <h2 id="loginHeading">Login to 0DTE SPX API</h2>
             <form id="loginForm">
                 <div class="form-group">
                     <label for="email">Email</label>
-                    <input type="email" id="email" name="email" required>
+                    <input type="email" id="email" name="email" required autocomplete="username">
                 </div>
                 <div class="form-group">
                     <label for="password">Password</label>
-                    <input type="password" id="password" name="password" required>
+                    <input type="password" id="password" name="password" required autocomplete="current-password">
                 </div>
                 <button type="submit" class="btn btn-primary">Login</button>
             </form>
         </section>
 
         <!-- Strategy Library (hidden until logged in) -->
-        <section class="panel" id="strategyPanel" style="display:none;">
-            <h2>Strategy Library</h2>
+        <section class="panel" id="strategyPanel" style="display:none;" aria-labelledby="strategyHeading">
+            <h2 id="strategyHeading">Strategy Library</h2>
 
             <div class="strategy-controls">
-                <button class="btn btn-primary" id="addStrategyBtn">New Strategy</button>
-                <button class="btn" id="importStrategiesBtn">Import JSON</button>
-                <button class="btn" id="exportStrategiesBtn">Export All</button>
-                <button class="btn btn-danger" id="deleteAllStrategiesBtn">Delete All</button>
+                <button class="btn btn-primary" id="addStrategyBtn" type="button">New Strategy</button>
+                <button class="btn" id="importStrategiesBtn" type="button">Import JSON</button>
+                <button class="btn" id="exportStrategiesBtn" type="button">Export All</button>
+                <button class="btn btn-danger" id="deleteAllStrategiesBtn" type="button">Delete All</button>
                 <div class="strategy-search">
-                    <input type="text" id="strategySearch" placeholder="Search strategies...">
+                    <input type="text" id="strategySearch" placeholder="Search strategies..." aria-label="Search strategies">
                 </div>
             </div>
+
+            <!-- Non-blocking result of the last import / save (counts, rejections, warnings). -->
+            <div class="library-notice" id="libraryNotice" role="status" aria-live="polite" hidden></div>
 
             <div class="library-summary" id="wtSummary">
                 <div id="wtSummaryContent"></div>
@@ -78,24 +99,43 @@
         </section>
 
         <!-- Sweep Builder: strategies + parameters -->
-        <section class="panel" id="sweepPanel" style="display:none;">
-            <h2>Sweep Builder</h2>
+        <section class="panel" id="sweepPanel" style="display:none;" aria-labelledby="sweepHeading">
+            <h2 id="sweepHeading" tabindex="-1">Sweep Builder</h2>
 
-            <div class="sweep-select-block">
+            <!-- 1. Strategies: the committed selection (strategyUI.selectedIds), edited in
+                 the #strategyPickerModal checklist; full names, never truncated. -->
+            <div class="sweep-select-block" id="strategySelection" role="group" aria-labelledby="sweepSelectLabel">
                 <div class="sweep-select-header">
-                    <label>1. Select strategies to backtest</label>
+                    <h3 class="sweep-select-title" id="sweepSelectLabel">1. Strategies</h3>
+                    <span class="selection-count is-empty" id="selectionCount" aria-live="polite">0 selected</span>
+                    <!-- Removed / cleared / dropped-on-reload notice, with Undo where it applies.
+                         It sits in the header line (one short line), so the list below never
+                         moves when it appears: the row that slides into a removed row's place
+                         is the one under the pointer. -->
+                    <div class="selection-notice" id="selectionNotice" hidden>
+                        <span class="selection-notice-text" id="selectionNoticeText"></span>
+                        <button class="selection-undo" id="selectionUndo" type="button"
+                                aria-describedby="selectionNoticeText" hidden>Undo</button>
+                        <button class="selection-notice-dismiss" id="selectionNoticeDismiss" type="button" aria-label="Dismiss notice" title="Dismiss">&times;</button>
+                    </div>
                     <div class="sweep-select-actions">
-                        <button class="btn btn-sm" id="selectAllStrategies" type="button">Select All</button>
-                        <button class="btn btn-sm" id="clearStrategySelection" type="button">Clear</button>
-                        <span class="selection-count" id="selectionCount">0 selected</span>
+                        <button class="btn btn-sm btn-primary" id="chooseStrategiesBtn" type="button" aria-haspopup="dialog">Choose strategies&hellip;</button>
+                        <button class="btn btn-sm" id="clearStrategySelection" type="button" disabled>Clear</button>
                     </div>
                 </div>
-                <div class="strategy-select-list" id="strategySelectList">
-                    <p class="empty-note">Loading strategies...</p>
+                <!-- Always rendered (never inside a hidden box), so screen readers announce
+                     each notice; it carries the full sentence with the strategy names. -->
+                <p class="sr-only" id="selectionAnnounce" role="status" aria-live="polite"></p>
+                <div class="selected-empty" id="selectedEmpty">
+                    <p class="selected-empty-text" id="selectedEmptyText">No strategies selected.</p>
+                    <button class="btn btn-sm btn-primary" id="openLibraryFromSelection" type="button" hidden>Open Strategy Library</button>
                 </div>
+                <ul class="selected-strategies" id="strategySelectedList" aria-label="Selected strategies" hidden></ul>
+                <button class="btn btn-sm btn-link selected-show-all" id="selectedShowAll" type="button"
+                        aria-controls="strategySelectedList" aria-expanded="false" hidden>Show all</button>
             </div>
 
-            <form id="sweepForm">
+            <form id="sweepForm" novalidate>
                 <div class="form-row">
                     <div class="form-group">
                         <label for="sweepName">Sweep Name</label>
@@ -103,48 +143,97 @@
                     </div>
                     <div class="form-group">
                         <label for="sweepMode">Sweep Mode</label>
-                        <select id="sweepMode" name="sweepMode" required>
-                            <option value="grid">Grid Search</option>
-                            <option value="optuna">Optuna TPE</option>
-                            <option value="genetic">Genetic Algorithm</option>
+                        <select id="sweepMode" name="sweepMode" required aria-describedby="sweepModeHint">
+                            <option value="grid">Grid search</option>
+                            <option value="optuna">Optuna TPE (single objective)</option>
+                            <option value="genetic">Genetic algorithm</option>
+                            <option value="pareto">Pareto (Optuna NSGA-II, 2-4 objectives)</option>
                         </select>
+                        <small class="field-hint" id="sweepModeHint"></small>
+                    </div>
+                </div>
+
+                <!-- Objectives come from GET /api/metrics (built-in list when it is missing). -->
+                <div class="form-group objectives-group">
+                    <label id="objectivesLabel">Objective</label>
+                    <div class="objective-rows" id="objectiveRows" role="group" aria-labelledby="objectivesLabel"></div>
+                    <div class="objective-actions">
+                        <button type="button" class="btn btn-sm" id="addObjectiveBtn" hidden>Add objective</button>
+                        <small class="field-hint" id="objectivesHint" aria-live="polite"></small>
                     </div>
                 </div>
 
                 <div class="form-row">
-                    <div class="form-group">
-                        <label for="objectiveMetric">Objective</label>
-                        <select id="objectiveMetric" name="objectiveMetric" required>
-                            <option value="total_pnl">Total P&L</option>
-                            <option value="sharpe_ratio">Sharpe Ratio</option>
-                            <option value="win_rate">Win Rate</option>
-                            <option value="profit_factor">Profit Factor</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="objectiveDirection">Direction</label>
-                        <select id="objectiveDirection" name="objectiveDirection" required>
-                            <option value="maximize">Maximize</option>
-                            <option value="minimize">Minimize</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="form-row">
+                    <!-- Prefilled from GET /api/settings/defaults (sweepForm.applyDefaults):
+                         grid = 100 % (the full grid); optuna / genetic / pareto = default_budget_pct. -->
                     <div class="form-group">
                         <label for="budgetPct">Budget (% of combinations)</label>
-                        <input type="number" id="budgetPct" name="budgetPct" min="0.1" max="100" step="0.1" value="100">
+                        <input type="number" id="budgetPct" name="budgetPct" min="0.1" max="100" step="0.1" value="100" aria-describedby="budgetHint">
+                        <small class="field-hint" id="budgetHint"></small>
                     </div>
                     <div class="form-group">
-                        <label for="concurrency">Concurrency (1-16)</label>
-                        <input type="number" id="concurrency" name="concurrency" min="1" max="16" value="4">
+                        <label for="concurrency">Concurrent backtests (1-16)</label>
+                        <input type="number" id="concurrency" name="concurrency" min="1" max="16" step="1" value="1" aria-describedby="concurrencyHint">
+                        <small class="field-hint" id="concurrencyHint"></small>
                     </div>
                 </div>
 
+                <!-- Optimizer settings; empty fields use the backend defaults. -->
+                <fieldset class="mode-knobs" id="optunaKnobs" data-modes="optuna pareto" hidden>
+                    <legend>Optuna settings</legend>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="optunaTrials">Trials (n_trials)</label>
+                            <input type="number" id="optunaTrials" data-knob="n_trials" data-kind="int" data-min="1" data-max="5000" min="1" max="5000" step="1" placeholder="from budget">
+                        </div>
+                        <div class="form-group">
+                            <label for="optunaSeed">Seed</label>
+                            <input type="number" id="optunaSeed" data-knob="seed" data-kind="int" data-min="0" data-max="4294967295" min="0" max="4294967295" step="1" placeholder="random">
+                        </div>
+                        <div class="form-group">
+                            <label for="optunaTimeout">Timeout (seconds)</label>
+                            <input type="number" id="optunaTimeout" data-knob="timeout_s" data-kind="float" data-min-exclusive="0" min="1" step="1" placeholder="none">
+                        </div>
+                        <div class="form-group" data-modes="pareto">
+                            <label for="optunaPopulation">Population (NSGA-II)</label>
+                            <input type="number" id="optunaPopulation" data-knob="population_size" data-kind="int" data-min="2" data-max="1000" min="2" max="1000" step="1" placeholder="auto">
+                        </div>
+                    </div>
+                </fieldset>
+                <fieldset class="mode-knobs" id="geneticKnobs" data-modes="genetic" hidden>
+                    <legend>Genetic algorithm settings</legend>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="gaPopulation">Population size</label>
+                            <input type="number" id="gaPopulation" data-knob="population_size" data-kind="int" data-min="2" data-max="1000" min="2" max="1000" step="1" placeholder="auto (budget/4, 2-50)" title="Empty: the trial budget / 4, rounded down, between 2 and 50">
+                        </div>
+                        <div class="form-group">
+                            <label for="gaGenerations">Generations</label>
+                            <input type="number" id="gaGenerations" data-knob="generations" data-kind="int" data-min="1" data-max="100000" min="1" max="100000" step="1" placeholder="until budget" title="Empty: no generation cap; the search runs until its trial budget is used. With a population size set, use at least 2 (generation 1 is a random sample)">
+                        </div>
+                        <div class="form-group">
+                            <label for="gaMutation">Mutation rate (0-1)</label>
+                            <input type="number" id="gaMutation" data-knob="mutation_rate" data-kind="float" data-min="0" data-max="1" min="0" max="1" step="0.01" placeholder="0.1">
+                        </div>
+                        <div class="form-group">
+                            <label for="gaCrossover">Crossover rate (0-1)</label>
+                            <input type="number" id="gaCrossover" data-knob="crossover_rate" data-kind="float" data-min="0" data-max="1" min="0" max="1" step="0.01" placeholder="0.8">
+                        </div>
+                        <div class="form-group">
+                            <label for="gaElitism">Elitism size</label>
+                            <input type="number" id="gaElitism" data-knob="elitism_size" data-kind="int" data-min="0" min="0" step="1" placeholder="2" title="Empty: 2 (always below the population size)">
+                        </div>
+                        <div class="form-group">
+                            <label for="gaSeed">Seed</label>
+                            <input type="number" id="gaSeed" data-knob="seed" data-kind="int" data-min="0" data-max="4294967295" min="0" max="4294967295" step="1" placeholder="random">
+                        </div>
+                    </div>
+                </fieldset>
+
                 <div class="sweep-ranges-block">
-                    <label>2. Sweep ranges (min / max / increment)</label>
+                    <label>2. Sweep ranges: tick each parameter to sweep (min / max / increment, or a values list)</label>
                     <div class="sweep-ranges" id="sweepRanges">
-                        <p class="empty-note">Select strategies with sweepable parameters to define ranges.</p>
+                        <p class="empty-note">Select strategies to list their sweepable parameters.</p>
                     </div>
                 </div>
 
@@ -156,93 +245,173 @@
                         </label>
                     </div>
                     <div class="form-group total-combinations">
-                        Total combinations: <span id="totalCombinations">0</span>
+                        Total combinations (search space): <span id="totalCombinations">0</span>
+                        <small class="sweep-plan" id="sweepPlan" aria-live="polite"></small>
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary btn-lg">Start Sweep</button>
+                <button type="submit" class="btn btn-primary btn-lg" id="startSweepBtn">Start Sweep</button>
+                <!-- While POST /api/sweeps is pending (the backend checks the cache before it queues). -->
+                <p class="sweep-launch-status" id="sweepLaunchStatus" role="status" aria-live="polite" hidden></p>
+                <!-- The backend's plan of the last launch (POST /api/sweeps: total, search_space, strategies). -->
+                <p class="sweep-plan last-sweep-plan" id="lastSweepPlan" aria-live="polite" hidden></p>
+                <!-- What every backtest covers: the platform's full history, and the newest
+                     window a stored run reported (GET /api/runs/latest-window). -->
+                <p class="sweep-window-note" id="sweepWindowNote"></p>
             </form>
         </section>
 
         <!-- Queue -->
-        <section class="panel" id="queuePanel" style="display:none;">
-            <h2>Queue</h2>
+        <section class="panel" id="queuePanel" style="display:none;" aria-labelledby="queueHeading">
+            <h2 id="queueHeading">Queue</h2>
 
             <div class="queue-controls">
-                <button class="btn" id="pauseBtn">Pause All</button>
-                <button class="btn" id="resumeBtn">Resume All</button>
-                <button class="btn btn-danger" id="cancelBtn">Cancel All</button>
-                <button class="btn btn-danger" id="deleteAllSweepsBtn">Delete Finished</button>
+                <button class="btn" id="pauseBtn" type="button" disabled>Pause All</button>
+                <button class="btn" id="resumeBtn" type="button" disabled>Resume All</button>
+                <button class="btn btn-danger" id="cancelBtn" type="button" disabled>Cancel All</button>
+                <button class="btn btn-danger" id="deleteAllSweepsBtn" type="button" disabled>Delete Finished</button>
             </div>
 
-            <div class="progress-container" id="progressContainer">
-                <div class="progress-bar" id="progressBar"></div>
+            <!-- Aggregate progress over the active (queued / running / paused) sweeps only. -->
+            <div class="active-progress" id="activeProgress" hidden>
+                <div class="active-progress-label" id="activeProgressLabel"></div>
+                <div class="progress-container" role="progressbar" aria-labelledby="activeProgressLabel"
+                     aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressContainer">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
             </div>
 
             <div class="queue-stats" id="queueStats"></div>
 
-            <div class="sweep-list" id="sweepList"></div>
+            <!-- Sweep starts and ends, announced once each: the cards below re-render on
+                 every refresh, so the list itself is not a live region. -->
+            <p class="sr-only" id="queueAnnounce" role="status" aria-live="polite"></p>
+
+            <!-- Its own scroll region: about three cards and a peek of the next
+                 (queueUI.fitList; the CSS max-height is the fallback). -->
+            <div class="sweep-list" id="sweepList" role="region" aria-label="Sweeps">
+                <p class="empty-note">Loading sweeps...</p>
+            </div>
         </section>
 
         <!-- Results -->
-        <section class="panel" id="resultsPanel" style="display:none;">
-            <h2>Results</h2>
+        <section class="panel" id="resultsPanel" style="display:none;" aria-labelledby="resultsHeading">
+            <h2 id="resultsHeading">Results</h2>
 
             <div class="results-controls">
-                <button class="btn" id="exportRunsBtn">Export Runs</button>
-                <button class="btn" id="importRunsBtn">Import Runs</button>
-                <button class="btn btn-danger" id="deleteAllRunsBtn">Delete All Runs</button>
+                <button class="btn" id="refreshRunsBtn" type="button">Refresh</button>
+                <button class="btn" id="exportRunsBtn" type="button">Export Runs</button>
+                <button class="btn" id="importRunsBtn" type="button">Import Runs</button>
+                <button class="btn btn-danger" id="deleteAllRunsBtn" type="button">Delete All Runs</button>
+                <span class="results-updated" id="resultsUpdated" aria-live="polite"></span>
             </div>
+
+            <!-- Filters apply to the table and the correlator. -->
+            <div class="form-row results-filters">
+                <div class="form-group">
+                    <label for="runsBatchFilter">Sweep (batch)</label>
+                    <select id="runsBatchFilter"><option value="">All runs</option></select>
+                </div>
+                <div class="form-group">
+                    <label for="runsStrategyFilter">Strategy</label>
+                    <select id="runsStrategyFilter"><option value="">All strategies</option></select>
+                </div>
+                <div class="form-group">
+                    <label for="runsStatusFilter">Status</label>
+                    <select id="runsStatusFilter">
+                        <option value="">Any status</option>
+                        <option value="completed">Completed</option>
+                        <option value="failed">Failed</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- The backtest window of the runs matching the filters (window_* of GET /api/runs),
+                 against the newest window seen (GET /api/runs/latest-window). -->
+            <p class="results-window" id="resultsWindow" hidden></p>
 
             <div class="correlator-controls">
                 <h3>Parameter Correlator</h3>
                 <div class="form-row">
                     <div class="form-group">
-                        <label for="xParam">X-Axis Parameter</label>
+                        <label for="xParam">X axis</label>
                         <select id="xParam"></select>
                     </div>
                     <div class="form-group">
-                        <label for="yParam">Y-Axis Parameter</label>
+                        <label for="yParam">Y axis</label>
                         <select id="yParam"></select>
                     </div>
                     <div class="form-group">
-                        <label for="colorMetric">Color By</label>
-                        <select id="colorMetric">
-                            <option value="total_pnl">Total P&L</option>
-                            <option value="sharpe_ratio">Sharpe Ratio</option>
-                            <option value="win_rate">Win Rate</option>
-                            <option value="cagr_pct">CAGR</option>
-                        </select>
+                        <label for="colorMetric">Color by</label>
+                        <select id="colorMetric"></select>
                     </div>
                 </div>
-                <div id="correlatorPlot"></div>
+                <div class="pareto-controls" id="paretoControls">
+                    <label class="checkbox-label" title="Highlight the runs no other run beats on both axes">
+                        <input type="checkbox" id="paretoToggle" checked>
+                        Highlight Pareto front
+                    </label>
+                    <label class="inline-select" for="paretoDirX">X
+                        <select id="paretoDirX" aria-label="X axis direction for the Pareto front">
+                            <option value="maximize">higher is better</option>
+                            <option value="minimize">lower is better</option>
+                        </select>
+                    </label>
+                    <label class="inline-select" for="paretoDirY">Y
+                        <select id="paretoDirY" aria-label="Y axis direction for the Pareto front">
+                            <option value="maximize">higher is better</option>
+                            <option value="minimize">lower is better</option>
+                        </select>
+                    </label>
+                    <span class="pareto-status" id="paretoStatus" aria-live="polite"></span>
+                </div>
+                <p class="plot-note" id="correlatorNote" aria-live="polite"></p>
+                <!-- How the "Color by" values map to colours: when the range is clipped, or every value is the same. -->
+                <p class="plot-note" id="correlatorColourNote" aria-live="polite" hidden></p>
+                <!-- Shown while the chart is zoomed in, with how many runs are inside the view. -->
+                <p class="plot-note plot-zoom-note" id="correlatorZoomNote" hidden>
+                    <span id="correlatorZoomText"></span>
+                    <button class="btn btn-sm btn-link" id="correlatorZoomReset" type="button">Reset zoom</button>
+                </p>
+                <div id="correlatorPlot" role="img" aria-label="Scatter plot of the runs"></div>
+            </div>
+
+            <div class="compare-bar">
+                <button class="btn btn-sm" id="compareRunsBtn" type="button" disabled>Compare selected (0)</button>
+                <button class="btn btn-sm btn-secondary" id="clearRunSelectionBtn" type="button" disabled>Clear selection</button>
+                <small class="field-hint">Tick rows (or shift-click points) to overlay their P&amp;L curves.</small>
             </div>
 
             <div class="runs-table-container">
                 <table class="runs-table" id="runsTable">
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Strategy</th>
-                            <th>Status</th>
-                            <th>Total P&L</th>
-                            <th>Win Rate</th>
-                            <th>Sharpe</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
+                    <caption class="sr-only">Backtest runs</caption>
+                    <thead id="runsTableHead"></thead>
                     <tbody id="runsTableBody"></tbody>
                 </table>
+            </div>
+            <div class="runs-pager" id="runsPager">
+                <span id="runsPageInfo" aria-live="polite"></span>
+                <div class="runs-pager-controls">
+                    <label for="runsPageSize">Rows</label>
+                    <select id="runsPageSize">
+                        <option value="50">50</option>
+                        <option value="100" selected>100</option>
+                        <option value="250">250</option>
+                        <option value="500">500</option>
+                    </select>
+                    <button class="btn btn-sm" id="runsPrevPage" type="button">Previous</button>
+                    <button class="btn btn-sm" id="runsNextPage" type="button">Next</button>
+                </div>
             </div>
         </section>
     </main>
 
     <!-- Strategy Builder / Editor Modal -->
     <div class="modal" id="strategyBuilderModal">
-        <div class="modal-content modal-large">
+        <div class="modal-content modal-large" role="dialog" aria-modal="true" aria-labelledby="strategyBuilderTitle">
             <div class="modal-header">
                 <h3 id="strategyBuilderTitle">New Strategy</h3>
-                <button class="modal-close" id="closeStrategyBuilderModal">&times;</button>
+                <button class="modal-close" id="closeStrategyBuilderModal" type="button" aria-label="Close the strategy builder">&times;</button>
             </div>
             <div class="modal-body">
                 <!-- novalidate: this form is saved via JS, and native validation
@@ -257,36 +426,35 @@
                         </div>
                         <div class="form-group">
                             <label for="sbStrategyId">Strategy ID</label>
-                            <input type="text" id="sbStrategyId" required placeholder="orb_vix_pcs" pattern="[a-zA-Z0-9_\-]+" title="Letters, numbers, underscores, dashes only">
+                            <input type="text" id="sbStrategyId" required placeholder="orb_vix_pcs" pattern="[a-zA-Z0-9_\-]+" title="Letters, numbers, underscores, dashes only" aria-describedby="sbStrategyIdHint">
+                            <small class="field-hint" id="sbStrategyIdHint">Letters, digits, underscores and dashes, at most 128 characters. Fixed once saved.</small>
                         </div>
                     </div>
 
                     <div class="form-row">
                         <div class="form-group">
-                            <label for="sbSignalType">Entry Model (signal_type)</label>
-                            <select id="sbSignalType" required>
+                            <label for="sbSignalType">Entry Model</label>
+                            <select id="sbSignalType" required aria-describedby="sbSignalTypeHint">
                                 <!-- Populated from GET /api/signals so every selectable
                                      value has a working generator. -->
                                 <option value="time">Fixed time entry</option>
-                                <option value="orb">Opening range breakout</option>
                             </select>
-                            <small class="field-hint">Every strategy is 0DTE SPX only.</small>
+                            <small class="field-hint" id="sbSignalTypeHint">Every strategy is 0DTE SPX only.</small>
                         </div>
                         <div class="form-group">
                             <label for="sbStructure">Option Structure</label>
+                            <!-- Filled per entry model from GET /api/signals model_structures;
+                                 there is deliberately no default structure. -->
                             <select id="sbStructure" required>
-                                <option value="pcs">Put credit spread</option>
-                                <option value="ccs">Call credit spread</option>
-                                <option value="ic">Iron condor</option>
-                                <option value="short_straddle">Short straddle (winged)</option>
-                                <option value="short_strangle">Short strangle</option>
-                                <option value="long_straddle">Long straddle</option>
-                                <option value="put_debit_spread">Put debit spread</option>
-                                <option value="call_debit_spread">Call debit spread</option>
-                                <option value="short_butterfly">Short butterfly (iron fly)</option>
+                                <option value="">&mdash; Choose a structure &mdash;</option>
                             </select>
                         </div>
                     </div>
+
+                    <!-- Provenance of a saved definition (source, unsupported, notes), read-only. -->
+                    <div class="builder-provenance" id="builderProvenance" hidden></div>
+
+                    <div class="builder-notices" id="builderNotices" aria-live="polite"></div>
 
                     <div class="param-editor-section">
                         <h4>Parameters</h4>
@@ -298,9 +466,38 @@
 
                     <div class="builder-actions">
                         <button type="button" class="btn" id="validateStrategyBtn">Validate Starlark</button>
+                        <button type="button" class="btn" id="previewStrategyCodeBtn">Preview code</button>
                         <button type="submit" class="btn btn-primary">Save Strategy</button>
                     </div>
-                    <div id="validationResult" class="validation-result"></div>
+                    <div id="validationResult" class="validation-result" aria-live="polite"></div>
+                    <!-- Exactly the Starlark the backend generates for the current
+                         builder values (from POST /api/strategies/validate-definition). -->
+                    <div class="builder-code" id="builderCodePanel" hidden>
+                        <div class="code-toolbar">
+                            <span class="code-meta" id="builderCodeMeta"></span>
+                            <div class="code-toolbar-actions">
+                                <button type="button" class="btn btn-sm" id="copyBuilderCodeBtn">Copy code</button>
+                                <a class="btn btn-sm" id="downloadBuilderCodeBtn" download="draft.star">Download .star</a>
+                                <button type="button" class="btn btn-sm" id="hideBuilderCodeBtn">Hide</button>
+                            </div>
+                        </div>
+                        <details class="code-legend" id="builderCodeLegend">
+                            <summary>What the header blocks of the code are</summary>
+                            <dl>
+                                <dt># Auto-generated ...</dt>
+                                <dd>The file header: Strategy ID, generation time and the 0DTE SPX only rule. It says DO NOT EDIT MANUALLY because the builder is the source: change the strategy here and regenerate, so the library and the code stay the same.</dd>
+                                <dt>PLATFORM_ENTRY_WINDOW</dt>
+                                <dd>The entry window the 0dtespx platform enforces (Entry Time Start to End, cut at Exit Time when one is set).</dd>
+                                <dt># Code shape (not read by it)</dt>
+                                <dd>Values that decided how the code was written (structure, entries per day, exit time...). The code does not read them, so editing them changes nothing: regenerate instead.</dd>
+                                <dt># Settings in effect</dt>
+                                <dd>The values the code reads while it runs, in catalog units (deltas as fractions, percent as whole percent); only settings that have an effect are listed. Editing one in the file changes how the code trades (hence &quot;edit to change&quot;), but the library keeps the old value: change it in the builder instead.</dd>
+                                <dt>_ALLOWED_WEEKDAYS, _EVENT_OFF_DATES</dt>
+                                <dd>Data tables: the allowed weekdays (Monday = 0) and the event-blackout sessions from the bundled economic calendar (FOMC / CPI / NFP / OpEx).</dd>
+                            </dl>
+                        </details>
+                        <pre id="builderCode"></pre>
+                    </div>
                 </form>
             </div>
         </div>
@@ -308,32 +505,113 @@
 
     <!-- Starlark Preview Modal -->
     <div class="modal" id="starlarkModal">
-        <div class="modal-content modal-large">
+        <div class="modal-content modal-large" role="dialog" aria-modal="true" aria-labelledby="starlarkModalTitle">
             <div class="modal-header">
-                <h3>Starlark Code</h3>
-                <button class="modal-close" id="closeStarlarkModal">&times;</button>
+                <h3 id="starlarkModalTitle">Starlark Code</h3>
+                <button class="modal-close" id="closeStarlarkModal" type="button" aria-label="Close the code view">&times;</button>
             </div>
             <div class="modal-body">
-                <div class="code-tabs">
-                    <button type="button" class="code-tab active" data-code-tab="generated">Generated (0dtespx Starlark)</button>
-                    <button type="button" class="code-tab" data-code-tab="native">Native WhisperTrades-style</button>
-                </div>
+                <!-- One source of truth: the backend generator's Starlark, which is
+                     valid platform code and what gets validated and backtested. -->
+                <div class="builder-provenance" id="starlarkProvenance" hidden></div>
                 <div class="code-toolbar">
                     <span class="code-meta" id="starlarkMeta"></span>
-                    <button type="button" class="btn btn-sm" id="copyStarlarkBtn">Copy code</button>
-                    <a class="btn btn-sm btn-secondary" id="downloadStarlarkBtn" download="strategy.star">Download .star</a>
+                    <div class="code-toolbar-actions">
+                        <button type="button" class="btn btn-sm" id="copyStarlarkBtn">Copy code</button>
+                        <a class="btn btn-sm" id="downloadStarlarkBtn" download="strategy.star">Download .star</a>
+                    </div>
                 </div>
                 <pre id="starlarkCode"></pre>
             </div>
         </div>
     </div>
 
+    <!-- Strategy picker (Sweep Builder "1. Strategies"). Edits are staged:
+         Apply commits them, Cancel / Esc / backdrop / x discard them. -->
+    <div class="modal modal-centered" id="strategyPickerModal">
+        <div class="modal-content modal-picker" role="dialog" aria-modal="true"
+             aria-labelledby="strategyPickerTitle" aria-describedby="pickerHelp">
+            <div class="modal-header">
+                <h3 id="strategyPickerTitle">Choose strategies</h3>
+                <button class="modal-close" id="closeStrategyPicker" type="button" aria-label="Cancel and close">&times;</button>
+            </div>
+            <!-- One toolbar line: search, the Filters disclosure, Show selected only, bulk actions. -->
+            <div class="picker-toolbar" id="pickerToolbar">
+                <div class="picker-search">
+                    <label for="pickerSearch" class="sr-only">Filter strategies</label>
+                    <input type="search" id="pickerSearch" placeholder="Search name, id, model, structure&hellip;"
+                           autocomplete="off" spellcheck="false" aria-controls="pickerTableBody">
+                </div>
+                <button class="btn btn-sm picker-filters-toggle" id="pickerFiltersToggle" type="button"
+                        aria-expanded="false" aria-controls="pickerFilters">
+                    <span>Filters</span><span class="filters-count is-zero" id="pickerFiltersCount" aria-hidden="true">0</span><span class="disclosure-arrow" aria-hidden="true"></span>
+                </button>
+                <label class="checkbox-label picker-selected-only">
+                    <input type="checkbox" id="pickerSelectedOnly">
+                    Show selected only
+                </label>
+                <!-- Bulk buttons with nothing to do get aria-disabled (they stay focusable). -->
+                <div class="picker-bulk" role="group" aria-label="Bulk selection">
+                    <button class="btn btn-sm picker-bulk-sized" id="pickerSelectVisible" type="button"><span
+                        class="bulk-label" id="pickerSelectVisibleLabel">Select visible (0)</span><span
+                        class="bulk-sizer" id="pickerSelectVisibleSizer" aria-hidden="true">Select visible (000)</span></button>
+                    <button class="btn btn-sm" id="pickerClearVisible" type="button">Clear visible</button>
+                    <button class="btn btn-sm" id="pickerClearAll" type="button">Clear all</button>
+                </div>
+            </div>
+            <div class="picker-filters" id="pickerFilters" hidden>
+                <div class="picker-chips" id="pickerChips"></div>
+            </div>
+            <div class="picker-list" id="pickerListArea">
+                <table class="picker-table">
+                    <caption class="sr-only">Strategies in the library</caption>
+                    <colgroup>
+                        <col class="col-check"><col class="col-name">
+                        <col class="col-model"><col class="col-structure"><col class="col-tag">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th scope="col" class="col-check"><span class="sr-only">Selected</span></th>
+                            <th scope="col" class="col-name" data-sort-col="name" aria-sort="ascending">
+                                <button type="button" class="th-sort" data-sort="name">Name<span class="sort-arrow" aria-hidden="true"></span></button>
+                                <span class="th-sub">/ ID</span>
+                            </th>
+                            <th scope="col" class="col-model" data-sort-col="model" aria-sort="none">
+                                <button type="button" class="th-sort" data-sort="model">Entry model<span class="sort-arrow" aria-hidden="true"></span></button>
+                            </th>
+                            <th scope="col" class="col-structure" data-sort-col="structure" aria-sort="none">
+                                <button type="button" class="th-sort" data-sort="structure">Structure<span class="sort-arrow" aria-hidden="true"></span></button>
+                            </th>
+                            <th scope="col" class="col-tag">Tag</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pickerTableBody"></tbody>
+                </table>
+                <div class="picker-empty" id="pickerEmpty" hidden></div>
+            </div>
+            <div class="picker-footer">
+                <div class="picker-footer-info">
+                    <p class="picker-status-line">
+                        <span class="picker-status" id="pickerStatus" aria-live="polite">0 selected &middot; 0 shown of 0</span>
+                        <button class="btn btn-sm btn-link" id="pickerResetFilters" type="button" hidden>Reset filters</button>
+                    </p>
+                    <small class="picker-help" id="pickerHelp">Click a row to toggle it &middot; Shift-click for a range &middot;
+                        arrow keys move and Space toggles in the list</small>
+                </div>
+                <div class="picker-footer-actions">
+                    <button class="btn btn-secondary" id="pickerCancel" type="button">Cancel</button>
+                    <button class="btn btn-primary" id="pickerApply" type="button">Apply (0)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Run Detail Modal -->
     <div class="modal" id="runDetailModal">
-        <div class="modal-content modal-large">
+        <div class="modal-content modal-xl" role="dialog" aria-modal="true" aria-labelledby="runDetailTitle">
             <div class="modal-header">
-                <h3>Run Details</h3>
-                <button class="modal-close" id="closeRunDetailModal">&times;</button>
+                <h3 id="runDetailTitle">Run Details</h3>
+                <button class="modal-close" id="closeRunDetailModal" type="button" aria-label="Close the run details">&times;</button>
             </div>
             <div class="modal-body">
                 <div id="runDetailContent"></div>
@@ -341,15 +619,31 @@
         </div>
     </div>
 
-    <!-- Alert Modal -->
-    <div class="modal" id="alertModal">
-        <div class="modal-content">
+    <!-- General list / chart dialog (sweep errors, run comparison) -->
+    <div class="modal" id="infoModal">
+        <div class="modal-content modal-xl" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
             <div class="modal-header">
-                <h3 id="alertTitle">Message</h3>
-                <button class="modal-close" id="closeAlertModal">&times;</button>
+                <h3 id="infoModalTitle">Details</h3>
+                <button class="modal-close" id="closeInfoModal" type="button" aria-label="Close dialog">&times;</button>
             </div>
             <div class="modal-body">
-                <p id="alertMessage"></p>
+                <div id="infoModalContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Modal -->
+    <div class="modal" id="alertModal">
+        <div class="modal-content" role="alertdialog" aria-modal="true" aria-labelledby="alertTitle" aria-describedby="alertMessage">
+            <div class="modal-header">
+                <h3 id="alertTitle">Message</h3>
+                <button class="modal-close" id="closeAlertModal" type="button" aria-label="Close message">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="alertMessage"></div>
+            </div>
+            <!-- Outside the scrolling body: OK stays in view however long the message is. -->
+            <div class="modal-footer alert-modal-footer">
                 <button type="button" class="btn btn-primary" id="alertOkBtn">OK</button>
             </div>
         </div>
@@ -357,15 +651,15 @@
 
     <!-- Confirm Modal (for delete actions) -->
     <div class="modal" id="confirmModal">
-        <div class="modal-content">
+        <div class="modal-content" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
             <div class="modal-header">
                 <h3 id="confirmTitle">Confirm</h3>
-                <button class="modal-close" id="closeConfirmModal">&times;</button>
+                <button class="modal-close" id="closeConfirmModal" type="button" aria-label="Cancel">&times;</button>
             </div>
             <div class="modal-body">
                 <p id="confirmMessage"></p>
                 <div class="alert-modal-actions">
-                    <button type="button" class="btn btn-danger" id="confirmCancelBtn">Cancel</button>
+                    <button type="button" class="btn btn-secondary" id="confirmCancelBtn">Cancel</button>
                     <button type="button" class="btn btn-primary" id="confirmOkBtn">OK</button>
                 </div>
             </div>
@@ -373,12 +667,22 @@
     </div>
 
     <!-- Scripts -->
+    <!-- Plotly 2.27.0 (MIT, vendor/plotly-LICENSE.txt) is served by the backtester itself, never
+         from a CDN: a slow, blocked or rewritten CDN answer left charts (or the whole page) blank.
+         Byte-identical to cdn.plot.ly/plotly-2.27.0.min.js and npm plotly.js-dist-min@2.27.0,
+         sha256 7f4930eba8f8541dbec28dca5bd5f787f8eef1cde0369ac9657b70bed230b3e0. It loads after
+         the page content, so the page renders first; if it fails, every chart area says so. -->
+    <script src="/static/vendor/plotly-2.27.0.min.js"></script>
     <script src="/static/js/api.js"></script>
+    <script src="/static/js/metrics.js"></script>
+    <script src="/static/js/backtest_window.js"></script>
     <script src="/static/js/alert_modal.js"></script>
     <script src="/static/js/auth_ui.js"></script>
+    <script src="/static/js/strategy_picker.js"></script>
     <script src="/static/js/strategy_ui.js"></script>
     <script src="/static/js/queue_ui.js"></script>
     <script src="/static/js/results_ui.js"></script>
     <script src="/static/js/main.js"></script>
+    <script src="/static/js/market_data_ui.js"></script>
 </body>
 </html>

@@ -56,7 +56,7 @@ from dtespx_client import DteSpxClient
 async with DteSpxClient(email="user@example.com", password="secret") as client:
     await client.authenticate("user@example.com", "secret")
     
-    result = await client.validate_strategy("def main(ctx): ...")
+    result = await client.validate_strategy("def main(ctx): pass")
     
     if result.valid:
         print("Strategy is valid")
@@ -111,9 +111,16 @@ from dtespx_client import MockDteSpxClient
 
 async with MockDteSpxClient() as client:
     # No network calls, instant responses
-    result = await client.validate_strategy("def main(ctx): ...")
+    result = await client.validate_strategy("def main(ctx): pass")
     print(f"Valid: {result.valid}")
 ```
+
+The mock's `validate_strategy` is an offline syntax check only: it parses the
+source as standard Starlark with `starlark-pyo3` (`pip install -e .[mock]`)
+and reports a syntax error with its line and column (`error="invalid_source"`,
+`message`, `mock=True`). Without the parser it only rejects Python-only
+statements (import, class, try/except). Platform rules (the `ctx` API, the
+24 KB limit) are not simulated, and every preview result is synthetic.
 
 ## API Reference
 

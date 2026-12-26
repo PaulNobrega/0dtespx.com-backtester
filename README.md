@@ -1,123 +1,122 @@
-# 0DTE SPX Sweep & WhisperTrades Filter Backtester
+# 0DTE SPX Backtester
 
-A local web app for designing, sweeping, and comparing 0DTE SPX credit-spread
-strategies against the 0dtespx.com trading simulator API.
+A local web app for designing, sweeping and comparing 0DTE SPX option
+strategies on the [0dtespx.com](https://www.0dtespx.com) platform. You describe a
+strategy as a set of catalog parameters; the backend turns it into platform
+Starlark and the platform validates and backtests it. Sweeps search the
+parameter space with a grid, Optuna TPE, a genetic algorithm or NSGA-II. Every
+result is stored in SQLite, and a browser UI covers the whole loop.
 
-Every strategy is **0DTE SPX only**: same-day SPX legs, defined risk, and
-Starlark that validates on the platform (`on_tick`, constant trade labels,
-`[legs, price, effect]` builders).
+**Interface** (the Results card and its parameter correlator):
 
-## Features
+![The Results card: run filters, the backtest window, and the parameter correlator scatter plot with the Pareto front highlighted.](docs/Screen.png)
 
-- **Editor laid out by category** — *Entry* and *Exit / Risk* sections (plus
-  *Position*), each listing its assigned parameters with a `WT` / `Custom`
-  badge and an add menu limited to that category.
-- **Exit methods** — pick *Standard*, *Trailing profit* (WhisperTrades ARM% +
-  Trail%), *Trailing stop* (un-gated custom trail), or the custom
-  *Graduated take profit %* / *Graduated stop loss %* schedules
-  (`(30,50),(60,80),(120,90)`). Choosing a method auto-adds its related
-  parameters (ARM/TRAIL or the schedule) so they are always captured, and the
-  generated strategy applies them (`graduated_tp` closes at the first step
-  whose minute and profit are met; `graduated_sl` applies the stop level of the
-  most recent step in force).
-- **Exactly one compatibility tag per strategy** — tagged **WhisperTrades** only
-  when every parameter maps to a real bot setting *and* the entry model is platform-
-  expressible; anything using this backtester's own signal engine is **Custom**.
-- **Strategy library** — `samples/strategies_library.json` encodes every SPX
-  strategy from the WhisperTrades docs (27 entries: PCS/CCS/iron condor,
-  straddles, strangles, debit spreads, iron flies, ORB breakout and fade,
-  GEX/beta gates). Import it and sweep straight away.
-- **Entry models** — fixed-time, opening-range breakout/breakdown, ORB fade,
-  MA trend, IV/VIX regime, GEX regime, and SPX beta-weight gate. All selectable
-  in the builder; all emit platform-valid Starlark.
-- **Two code views** — the preview modal has a *Generated* tab (the validated
-  source) and a *Native* tab (readable WhisperTrades-styleStarlark you can copy
-  into the 0dtespx UI), with copy + `.star` download.
-- **Supporting signals included** — economic-event blackout calendar (FOMC,
-  CPI, NFP, OpEx), GEX wall/flip gates, VIX percentile rank, and EMA/SMA
-  filters are computed by the backtester and exposed as catalog parameters
-  with `WHISPERTRADES` / `NON_WHISPERTRADES` badges.
-- **Sweeps that actually persist** — grid ranges, dedup, and per-run metrics
-  including CAGR, Sharpe, win rate, drawdown; results feed the correlator.
-- **UI verified end-to-end** — `scripts/ui_smoke.py` drives Chromium through
-  create → sweep → CAGR-vs-Win-Rate plot → click-to-inspect P&L.
+## You need your own 0dtespx.com account
 
-## Quick start
+Every real backtest runs on the 0dtespx.com platform — this app only drives it.
+Register at <https://www.0dtespx.com>, then log in on the app's **Log in** card
+with that email and password. The credentials stay on this machine, encrypted
+under the gitignored `data/` folder, and are sent nowhere except
+`api.0dtespx.com`. There is no shared or demo account, and the app cannot create
+one.
 
-```bash
-# 1. Create and activate the virtual environment
+For a look around with no account, set `USE_MOCK=true` (below). Mock mode makes
+no platform requests and every result is synthetic; the page shows a banner
+saying so.
+
+## Requirements
+
+- Python 3.11 or newer (developed on 3.13). Windows, macOS or Linux.
+- A current browser. The page loads Plotly and fonts from CDNs, so charts need
+  internet access.
+- `requirements.txt`: fastapi, uvicorn, pydantic, pydantic-settings, httpx,
+  truststore, optuna, numpy, cryptography; pytest, pytest-asyncio, pytest-xdist,
+  starlark-pyo3 and playwright for the tests.
+
+## Install
+
+Run every command from the repository root. `.env` and the default `data/` paths
+resolve from the current directory.
+
+Windows (PowerShell or cmd):
+
+```powershell
 python -m venv .venv
-.venv\Scripts\activate          # Windows
-# source .venv/bin/activate     # macOS/Linux
-
-# 2. Install dependencies
+.venv\Scripts\activate
 pip install -r requirements.txt
-
-# 3. (Optional) configure environment
+python -m playwright install chromium     # optional, browser UI tests only
 copy .env.example .env
-
-# 4. Run the server
-.venv\Scripts\python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000 in a browser. Log in with your 0dtespx.com
-credentials (or paste a manual API token).
+If PowerShell refuses the activation script, use cmd.
 
-## Running tests
+macOS, Linux or Git Bash on Windows:
 
 ```bash
-# Unit tests (generator, metrics, optimizers, dedup)
-.venv\Scripts\python -m pytest tests/ -v --ignore=tests/e2e
-
-# Browser-driven UI smoke (needs the server running on :8000)
-.venv\Scripts\python scripts/ui_smoke.py http://127.0.0.1:8000
-
-# Real-API sweep round trip (server + login required)
-.venv\Scripts\python tests/e2e/test_real_sweep.py http://127.0.0.1:8000
+python3 -m venv .venv                     # Git Bash: python -m venv .venv
+source .venv/bin/activate                 # Git Bash: source .venv/Scripts/activate
+pip install -r requirements.txt
+python -m playwright install chromium     # optional, browser UI tests only
+cp .env.example .env
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-## Project layout
+Leave `USE_MOCK=false` for live mode. Settings you could change are
+`USE_MOCK` and `DATABASE_PATH`; `.env.example` documents the rest.
 
-```
-backend/            FastAPI app (config, db, models, metrics, optimizers, signals)
-frontend/           Zero-build HTML/CSS/JS UI (Plotly via CDN)
-packages/zerodtespx_api/
-  dtespx_client/    Portable async client for api.0dtespx.com (no backend deps)
-samples/            Example strategy JSON files (single + multi-strategy sweep)
-scripts/            Library generator + browser smoke test
-tests/              Unit tests (starlark generation, metrics, optimizers, dedup)
-data/               SQLite db + encrypted key file (created at runtime, gitignored)
-results/            Exported run data
-SPX_Backtester/     Original specification
-whispertrades_docs/ Reference documentation used to build the samples
-```
+## Use
 
-## Sample strategies
+Start the server with the command above, then open <http://127.0.0.1:8000>. The
+interactive API docs are at <http://127.0.0.1:8000/docs>.
 
-`samples/orb_vix_pcs_single.json` — a single ORB VIX-filtered short put credit
-spread with several enabled parameter sweeps (schema v1.0).
+The page works through one card per step:
 
-`samples/multi_strategy_sweep.json` — 13 strategies extracted from the
-WhisperTrades bot documentation (IRA bots, community bot settings, mechanical
-strategies), each 0DTE SPX only, ready to import via the *Import JSON* button.
+1. **Log in** (live mode). Enter your 0dtespx.com email and password. The server
+   stores them encrypted and logs in again by itself at the next start.
+2. **Strategy Library.** Import a JSON strategy set with **Import JSON**, or
+   create one with **New Strategy** and fill in the parameters. The builder
+   validates as you type.
+3. **Sweep Builder.** Select strategies, pick a mode (grid / optuna / genetic /
+   pareto) and a budget, then start the sweep.
+4. **Queue.** Watch backtests run. The platform is a shared queue, so sweeps
+   start them at `DEFAULT_CONCURRENCY` (default 1) and wait when the account is
+   at capacity.
+5. **Results.** Compare runs in the table, open one for its detail and metrics,
+   and use the scatter plot for parameter/metric relationships.
 
-`samples/strategies_library.json` — **every** SPX strategy described in
-`whispertrades_docs/*.md`, each with a platform-valid `signal_type`, a
-defined-risk structure, and source attribution. Regenerate after editing the
-catalog:
+Two more commands:
 
 ```bash
-.venv\Scripts\python scripts/build_sample_strategies.py
+python -m backend.main                          # same server, with auto-reload
+python scripts/refresh_market_data.py           # refresh the bundled SPX / VIX data
 ```
 
-## API notes
+Notes:
 
-- Auth: `POST /auth/sessions` returns a bare token; send it in the
-  `Authorization` header **without** a `Bearer ` prefix.
-- Rate limits: 429/5xx responses are retried with exponential backoff + jitter.
-- Sweeps stream live progress over WebSocket at `/ws`.
+- Strategies are 0DTE SPX only: same-day SPX legs, defined risk.
+- The bundled market data (SPX / VIX closes, SPX EMA seeds) is embedded into
+  generated code for the daily SMA, daily RSI, IV rank and EMA crossover
+  filters. It is for private backtesting only; see `docs/market_data.md`.
+- Gitignored at runtime: `data/` (SQLite database, `.secret.key`, `.secret.enc`,
+  refreshed market data).
+
+## Tests
+
+```bash
+python -m pytest tests/ --ignore=tests/e2e          # unit suite, mock mode
+python -m pytest tests/e2e -q -p no:cacheprovider  # browser UI suites
+python scripts/build_sample_strategies.py --check   # strategy-source checks
+```
+
+The unit suite takes about 30 minutes and never touches the real platform or
+the live `data/`. The browser suites need Playwright's Chromium (skipped
+automatically if it is not installed).
 
 ## Security
 
-Credentials are encrypted with Fernet before writing to `data/.secret.key`
-(file mode 0600 on POSIX). Delete that file to forget stored credentials.
+- Credentials are Fernet-encrypted; the key lives in `data/.secret.key`, which
+  is gitignored.
+- The server binds to `127.0.0.1` by default.
+- `docs/Screen.png` shows the Results card: run filters, the backtest window,
+  and the parameter correlator with the Pareto front highlighted.

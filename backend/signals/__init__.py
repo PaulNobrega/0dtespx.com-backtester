@@ -1,14 +1,16 @@
-"""Signal providers and supporting signals for 0DTE SPX strategies.
+"""Entry-side building blocks of generated 0DTE SPX strategies.
 
-* :mod:`entrymodels` — selectable entry models + structure catalogue; the
-  generator reads these so the UI, catalog and code never drift apart.
-* :mod:`filters` — gate emitters shared by every model.
-* :mod:`economic_calendar` — WhisperTrades economic-event / OpEx blackout dates
-  (the platform has no equivalent ctx member).
-* :mod:`registry` — provider registry kept for pluggable external signals.
+* :mod:`entrymodels` -- selectable entry models + structure catalogue (with
+  each structure's market bias); the generator and the UI read these so they
+  never drift apart.
+* :mod:`entry` -- the one implementation of entry signals and gates: analysis
+  of a definition's entry settings and the Starlark that tracks the opening
+  range, candles and indicators and gates each entry.
+* :mod:`schedule` -- the one parser for clock times and DAYS_OF_WEEK.
+* :mod:`economic_calendar` -- FOMC / CPI / NFP / OpEx blackout dates (the
+  platform has no equivalent ctx member).
 """
 
-from .base import SignalProvider
 from .economic_calendar import (
     EconomicCalendar,
     TradingDayClassifier,
@@ -16,48 +18,22 @@ from .economic_calendar import (
 )
 from .entrymodels import (
     ENTRY_MODELS,
-    PARAM_SPECS,
+    STRUCTURES,
     VALID_MODEL_STRUCTURES,
     Structure,
     get_model,
 )
-from .filters import (
-    emit_beta_weight_gate,
-    emit_gex_gate,
-    emit_orb_fade_gate,
-    emit_orb_range_tracking,
-    emit_orb_streak,
-    emit_price_move_gate,
-    emit_trend_filter,
-    emit_volatility_gate,
-)
-from .orb_signal import ORBSignalProvider
-from .registry import (
-    get_signal_provider,
-    list_signal_types,
-    register_signal_provider,
-)
+from .schedule import parse_clock_time, parse_days_of_week
 
 __all__ = [
-    "SignalProvider",
-    "ORBSignalProvider",
-    "get_signal_provider",
-    "list_signal_types",
-    "register_signal_provider",
     "EconomicCalendar",
     "TradingDayClassifier",
     "load_calendar_from_csv",
     "ENTRY_MODELS",
-    "PARAM_SPECS",
+    "STRUCTURES",
     "VALID_MODEL_STRUCTURES",
     "Structure",
     "get_model",
-    "emit_volatility_gate",
-    "emit_price_move_gate",
-    "emit_trend_filter",
-    "emit_orb_range_tracking",
-    "emit_orb_streak",
-    "emit_orb_fade_gate",
-    "emit_gex_gate",
-    "emit_beta_weight_gate",
+    "parse_clock_time",
+    "parse_days_of_week",
 ]

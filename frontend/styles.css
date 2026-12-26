@@ -113,7 +113,7 @@ h5 {
    -------------------------------------------------------------------------- */
 
 .container {
-    max-width: 1240px;
+    max-width: 1480px;
     margin: 0 auto;
     padding: 0 1.25rem;
 }
@@ -257,6 +257,7 @@ input[type="text"],
 input[type="email"],
 input[type="password"],
 input[type="number"],
+input[type="search"],
 select {
     background: var(--bg-inset);
     border: 1px solid var(--border);
@@ -270,7 +271,7 @@ select {
 }
 
 input::placeholder {
-    color: var(--text-faint);
+    color: var(--text-muted);
 }
 
 input:focus,
@@ -364,9 +365,20 @@ select {
     transform: translateY(1px);
 }
 
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"] {
     opacity: 0.45;
     cursor: not-allowed;
+}
+
+/* aria-disabled buttons stay focusable (so focus is never lost) but look and act inert. */
+.btn[aria-disabled="true"]:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+}
+
+.btn[aria-disabled="true"]:active {
+    transform: none;
 }
 
 .btn-primary {
@@ -438,6 +450,11 @@ select {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
     gap: 0.9rem;
+    /* A large library scrolls inside the panel instead of pushing the
+       sweep builder, queue and results several screens down. */
+    max-height: min(70vh, 900px);
+    overflow-y: auto;
+    padding-right: 0.25rem;
 }
 
 .strategy-card {
@@ -639,6 +656,11 @@ select {
     background: var(--accent-strong);
 }
 
+/* A finished (100 %) bar takes the success colour instead of staying amber. */
+.sweep-progress-bar.is-done {
+    background: var(--green);
+}
+
 .queue-error {
     color: var(--red);
     font-size: 0.85rem;
@@ -678,6 +700,25 @@ select {
     overflow: hidden;
     margin: 1rem 0 1.5rem;
     background: var(--bg-inset);
+    /* Never a bare line: Loading / error / empty messages sit in a real box. */
+    min-height: 120px;
+}
+
+/* The chart's own state lines (loading, Plotly missing) are not warnings. */
+.plot-empty.plot-loading {
+    color: var(--text-muted);
+}
+
+.plot-empty .btn {
+    margin-left: 0.5rem;
+    vertical-align: baseline;
+}
+
+.plot-zoom-note:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
 }
 
 .runs-table-container {
@@ -845,31 +886,9 @@ code {
 }
 
 /* --------------------------------------------------------------------------
-   Starlark preview modal: generated vs native code tabs
+   Starlark code view (strategy modal and builder preview): the backend
+   generator's output is the only code shown.
    -------------------------------------------------------------------------- */
-
-.code-tabs {
-    display: flex;
-    gap: 0.4rem;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 0.6rem;
-}
-
-.code-tab {
-    background: transparent;
-    border: none;
-    border-bottom: 2px solid transparent;
-    color: var(--text-dim);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-    padding: 0.5rem 0.6rem;
-}
-
-.code-tab.active {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
-}
 
 .code-toolbar {
     display: flex;
@@ -881,8 +900,30 @@ code {
 }
 
 .code-meta {
-    color: var(--text-dim);
+    color: var(--text-muted);
     font-size: 0.8rem;
+    flex: 1 1 260px;
+}
+
+.code-toolbar-actions {
+    display: flex;
+    gap: 0.4rem;
+    flex: 0 0 auto;
+}
+
+.builder-code {
+    margin-top: 0.9rem;
+    border-top: 1px solid var(--border);
+    padding-top: 0.75rem;
+}
+
+.builder-code pre {
+    max-height: 420px;
+    overflow: auto;
+}
+
+pre.code-stale {
+    opacity: 0.45;
 }
 
 /* --------------------------------------------------------------------------
@@ -923,13 +964,16 @@ code {
 }
 
 .empty-note {
-    color: var(--text-faint);
+    color: var(--text-muted);
     font-size: 0.9rem;
     padding: 0.75rem 0;
 }
 
-/* Sweep builder: strategy selection */
+/* Sweep builder: "1. Strategies" - the committed selection, full names */
 .sweep-select-block {
+    /* Header, list and empty state share one width, so on wide screens the
+       Choose / Clear buttons line up with the rows' x column. */
+    --selection-max: 64rem;
     margin-bottom: 1.5rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
@@ -937,16 +981,19 @@ code {
     background: var(--bg-inset);
 }
 
+/* The header line never changes height when the notice appears: it is as
+   tall as its buttons, and the notice is shorter than that. */
 .sweep-select-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 0.6rem;
+    gap: 0.5rem 0.75rem;
+    min-height: 2rem;
+    max-width: var(--selection-max);
     margin-bottom: 0.75rem;
 }
 
-.sweep-select-header label {
+.sweep-select-title {
     font-size: 0.8rem;
     font-weight: 600;
     text-transform: uppercase;
@@ -954,68 +1001,730 @@ code {
     color: var(--text-muted);
 }
 
-.sweep-select-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-}
-
 .selection-count {
     font-family: var(--font-mono);
-    font-size: 0.85rem;
+    font-size: 0.78rem;
     font-weight: 700;
     color: var(--accent-strong);
-    margin-left: 0.3rem;
+    background: var(--accent-dim);
+    border: 1px solid rgba(240, 180, 41, 0.3);
+    border-radius: 999px;
+    padding: 0.08rem 0.55rem;
 }
 
-.strategy-select-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 0.4rem;
-    max-height: 260px;
-    overflow-y: auto;
-}
-
-.strategy-select-item {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    background: var(--bg-raised);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 0.5rem 0.7rem;
-    cursor: pointer;
-    transition: border-color 0.15s ease, background 0.15s ease;
-    font-size: 0.87rem;
-}
-
-.strategy-select-item:hover {
+/* Nothing selected: a neutral badge, so the empty state does not shout. */
+.selection-count.is-empty {
+    color: var(--text-muted);
+    background: transparent;
     border-color: var(--border-strong);
 }
 
-.strategy-select-item.selected {
-    border-color: var(--accent);
+.sweep-select-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-left: auto;
+}
+
+/* Notice (removed / cleared / dropped on reload) with Undo and a dismiss x:
+   one short line inside the header, so the list below it never moves. */
+.selection-notice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1rem;
+    min-width: 0;
+    max-width: 100%;
+    height: 1.75rem;
+    font-size: 0.8rem;
+    line-height: 1.2;
+    color: var(--accent-strong);
     background: var(--accent-dim);
+    border: 1px solid rgba(240, 180, 41, 0.3);
+    border-radius: 999px;
+    padding: 0 0.15rem 0 0.75rem;
 }
 
-.strategy-select-item input[type="checkbox"] {
-    accent-color: var(--accent);
-    width: 15px;
-    height: 15px;
-    flex-shrink: 0;
+.selection-notice-text {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
-.select-item-name {
+.selection-undo {
+    margin-left: 0.3rem;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    color: var(--accent-strong);
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    padding: 0.12rem 0.45rem;
+    cursor: pointer;
+}
+
+.selection-undo:hover {
+    background: rgba(240, 180, 41, 0.18);
+    border-color: rgba(240, 180, 41, 0.4);
+}
+
+.selection-notice-dismiss {
+    flex: 0 0 auto;
+    width: 1.4rem;
+    height: 1.4rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    color: var(--accent-strong);
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.selection-notice-dismiss:hover {
+    background: rgba(240, 180, 41, 0.18);
+    border-color: rgba(240, 180, 41, 0.4);
+}
+
+.selected-empty {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 0.8rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    max-width: var(--selection-max);
+}
+
+/* One row per strategy, top to bottom in the picker's order. Removing a row
+   only moves the rows below it up by one, so the row that takes its place is
+   the one under the pointer. Rows are capped in width so the x stays near
+   the text on wide screens. */
+.selected-strategies {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    max-width: var(--selection-max);
+}
+
+.selected-strategy {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    min-width: 0;
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-sm);
+    padding: 0.3rem 0.3rem 0.3rem 0.7rem;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+/* Pointing at (or focusing) an x marks the row it removes. */
+.selected-strategy:has(.selected-strategy-remove:hover),
+.selected-strategy:has(.selected-strategy-remove:focus-visible) {
+    background: rgba(255, 92, 92, 0.06);
+    border-color: rgba(255, 92, 92, 0.4);
+    border-left-color: var(--red);
+}
+
+.selected-strategy-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.05rem;
+}
+
+/* The full name, wrapped - never truncated (long unbroken tokens break too). */
+.selected-strategy-name {
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* id · entry model · structure · tag. Every item starts with a fixed-width
+   "·" slot; the list is shifted left by one slot and the box clips it, so the
+   item that starts a line (wrapped or not) shows no separator, and no line
+   ever ends with one. Items do not break inside, except the id. */
+.selected-strategy-meta {
+    display: block;
     overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 0.74rem;
+    line-height: 1.35;
+    color: var(--text-muted);
+    min-width: 0;
+}
+
+.meta-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 0.1rem;
+    margin-left: -1.2em;
+}
+
+.meta-item {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
     white-space: nowrap;
 }
 
-.select-item-meta {
-    margin-left: auto;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
+.meta-item::before {
+    content: "\00b7";
+    content: "\00b7" / ", ";
+    flex: 0 0 1.2em;
+    text-align: center;
     color: var(--text-faint);
+}
+
+.meta-item:first-child::before {
+    content: "";
+}
+
+.meta-item-id {
+    white-space: normal;
+}
+
+/* Ids carry a <wbr> after each "_"; arbitrary breaks are only the fallback. */
+.selected-strategy-meta code {
+    min-width: 0;
+    font-size: 0.72rem;
+    overflow-wrap: anywhere;
+}
+
+.badge abbr {
+    text-decoration: none;
+    cursor: help;
+}
+
+.selected-strategy-remove {
+    flex: 0 0 auto;
+    width: 1.75rem;
+    height: 1.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.selected-strategy-remove:hover {
+    color: var(--red);
+    background: var(--red-dim);
+    border-color: rgba(255, 92, 92, 0.4);
+}
+
+.selected-show-all {
+    margin-top: 0.4rem;
+}
+
+/* Strategy picker modal. The list takes whatever height the header, the one-line
+   toolbar and the footer leave; the filter chips sit behind a disclosure and
+   shrink (and scroll) before the list does. */
+#strategyPickerModal {
+    padding: 1rem;
+}
+
+.modal-picker {
+    --picker-h: min(760px, calc(100vh - 2rem));
+    max-width: min(1200px, 94vw);
+    height: var(--picker-h);
+    min-height: 24rem;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.modal-centered .modal-picker {
+    margin-top: max(0px, calc((100vh - 2rem - var(--picker-h)) / 2));
+}
+
+@supports (height: 100dvh) {
+    .modal-picker {
+        --picker-h: min(760px, calc(100dvh - 2rem));
+    }
+
+    .modal-centered .modal-picker {
+        margin-top: max(0px, calc((100dvh - 2rem - var(--picker-h)) / 2));
+    }
+}
+
+/* Empty library: only the message, its button and Close - a short dialog. */
+.modal-picker.is-empty-library {
+    --picker-h: min(18rem, calc(100vh - 2rem));
+    min-height: 0;
+}
+
+.modal-picker.is-empty-library .picker-list {
+    min-height: 0;
+    border-top: 0;
+}
+
+.modal-picker > .modal-header,
+.picker-toolbar,
+.picker-footer {
+    flex: 0 0 auto;
+}
+
+.modal-picker > .modal-header {
+    padding: 0.6rem 1rem 0.6rem 1.25rem;
+}
+
+.picker-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    padding: 0.6rem 1.25rem;
+}
+
+.picker-search {
+    flex: 1 1 14rem;
+    min-width: 12rem;
+}
+
+.picker-search input {
+    padding: 0.4rem 0.7rem;
+    font-size: 0.9rem;
+}
+
+.picker-filters-toggle {
+    flex: 0 0 auto;
+    gap: 0.4rem;
+}
+
+.picker-filters-toggle[aria-expanded="true"] {
+    border-color: #43536a;
+    background: #222a36;
+}
+
+.filters-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    min-width: 1.2rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    text-align: center;
+}
+
+/* No chip pressed: the badge keeps its slot, so the toggle keeps its width. */
+.filters-count.is-zero {
+    visibility: hidden;
+}
+
+.disclosure-arrow::before {
+    content: "\25be";
+    display: inline-block;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    transition: transform 0.15s ease;
+}
+
+[aria-expanded="true"] > .disclosure-arrow::before {
+    transform: rotate(180deg);
+}
+
+.picker-selected-only {
+    flex: 0 0 auto;
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.picker-bulk {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+/* "Select visible (N)" is as wide as its widest count: the label and an
+   invisible copy with the most digits share one grid cell. */
+.picker-bulk-sized {
+    display: inline-grid;
+    justify-items: center;
+}
+
+.picker-bulk-sized > span {
+    grid-area: 1 / 1;
+}
+
+.bulk-sizer {
+    visibility: hidden;
+}
+
+/* The chips scroll inside their own panel before the list drops below about
+   five rows: on short windows the panel gets what is left after the header,
+   toolbar, footer and five list rows (31.5rem), but never less than two chip
+   lines. */
+.picker-filters {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: clamp(3.6rem, calc(var(--picker-h) - 31.5rem), 40%);
+    overflow-y: auto;
+    padding: 0.1rem 1.25rem 0.6rem;
+}
+
+.picker-chips {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+/* One row per group: the label column, then the group's chips (wrapping). */
+.chip-group {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.4rem;
+}
+
+.chip-group-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    line-height: 1.3;
+    padding-top: 0.2rem;
+}
+
+.chip-group-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: var(--bg-inset);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    color: var(--text-muted);
+    font-family: inherit;
+    /* The badge size: chips carry the full labels the rows show. */
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.3;
+    padding: 0.1rem 0.45rem 0.1rem 0.35rem;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+/* A fixed-width leading slot: "+" when off, a check when pressed, so pressing
+   a chip never changes its width (and the state is not colour-only). */
+.chip::before {
+    content: "+";
+    display: inline-block;
+    width: 0.75em;
+    text-align: center;
+    font-weight: 700;
+}
+
+.chip:hover {
+    color: var(--text);
+    border-color: #43536a;
+}
+
+.chip[aria-pressed="true"] {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent-strong);
+}
+
+.chip[aria-pressed="true"]::before {
+    content: "\2713";
+}
+
+/* Faceted count: what the chip would show with the other filters (>= 4.5:1),
+   in a tinted slot as wide as the library total's digits, so chips keep
+   their width and the slot reads as a count rather than stray space. */
+.chip-count {
+    display: inline-block;
+    box-sizing: content-box;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    text-align: center;
+    color: var(--text-muted);
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 999px;
+    padding: 0 0.3em;
+}
+
+.chip[aria-pressed="true"] .chip-count {
+    color: inherit;
+    background: rgba(240, 180, 41, 0.14);
+}
+
+/* A value with no matching rows: dimmed and dashed, and clicks are ignored. */
+.chip[aria-disabled="true"] {
+    opacity: 0.5;
+    border-style: dashed;
+    cursor: not-allowed;
+}
+
+.chip[aria-disabled="true"]:hover {
+    color: var(--text-muted);
+    border-color: var(--border-strong);
+}
+
+.picker-list {
+    flex: 1 1 0;
+    min-height: 12rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid var(--border);
+    /* Rows scrolled into view clear the sticky header. */
+    scroll-padding-top: 2.1rem;
+}
+
+.picker-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.85rem;
+}
+
+.picker-table col.col-check { width: 2.6rem; }
+.picker-table col.col-name { width: auto; }
+.picker-table col.col-model { width: 22%; }
+.picker-table col.col-structure { width: 16%; }
+.picker-table col.col-tag { width: 5.5rem; }
+
+.picker-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg-inset);
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    text-align: left;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--border-strong);
+    white-space: nowrap;
+}
+
+.picker-table .th-sort:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.picker-table .sort-arrow.is-idle {
+    color: var(--text-muted);
+}
+
+.th-sub {
+    margin-left: 0.3rem;
+    font-weight: 600;
+}
+
+.picker-table td {
+    padding: 0.3rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--text-muted);
+}
+
+.picker-table th.col-check,
+.picker-table td.col-check {
+    padding-left: 1.1rem;
+    padding-right: 0;
+}
+
+.picker-table tbody tr {
+    cursor: pointer;
+    user-select: none;
+}
+
+.picker-table tbody tr:hover td {
+    background: var(--bg-hover);
+}
+
+.picker-table td.col-name {
+    color: var(--text);
+}
+
+.picker-name {
+    display: block;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+/* The strategy_id under the name; it breaks after "_" (see breakableId). */
+.picker-id {
+    display: block;
+    font-size: 0.72rem;
+    line-height: 1.3;
+    color: var(--text-muted);
+}
+
+.picker-table td.col-model,
+.picker-table td.col-structure {
+    font-size: 0.8rem;
+    line-height: 1.38;
+}
+
+/* Selected rows: tint and an accent bar, plus the ticked box (not colour-only). */
+.picker-table tbody tr.is-selected td {
+    background: var(--accent-dim);
+}
+
+.picker-table tbody tr.is-selected td.col-check {
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Tag badges on the amber-tinted selected rows: lighter text keeps >= 4.5:1. */
+.picker-table tbody tr.is-selected .badge-non-whispertrades {
+    color: #c9adff;
+}
+
+.picker-table tbody tr.is-selected .badge-whispertrades {
+    color: #7dbbff;
+}
+
+.picker-check {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+    margin-top: 0.05rem;
+    cursor: pointer;
+}
+
+.picker-check:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Keyboard focus ring around the whole row. */
+.picker-table tbody tr:has(.picker-check:focus-visible) td {
+    box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);
+}
+
+.picker-table tbody tr:has(.picker-check:focus-visible) td:first-child {
+    box-shadow: inset 2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);
+}
+
+.picker-table tbody tr:has(.picker-check:focus-visible) td:last-child {
+    box-shadow: inset -2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);
+}
+
+.picker-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.92rem;
+    text-align: center;
+}
+
+.picker-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding: 0.6rem 1.25rem;
+    border-top: 1px solid var(--border);
+    background: var(--bg-raised);
+}
+
+.picker-footer-info {
+    flex: 1 1 20rem;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+}
+
+.picker-status-line {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.75rem;
+}
+
+.picker-status {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.picker-status-line .btn-link {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.picker-help {
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: var(--text-muted);
+}
+
+.picker-footer-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+@media (max-width: 768px) {
+    .picker-bulk {
+        margin-left: 0;
+    }
+
+    .chip-group {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.25rem;
+    }
+
+    .picker-table col.col-model,
+    .picker-table col.col-structure { width: 24%; }
+}
+
+.selected-strategy-remove:focus-visible,
+.selection-notice-dismiss:focus-visible,
+.chip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
 /* Strategy builder modal */
@@ -1058,6 +1767,126 @@ code {
     margin-top: 0.75rem;
     font-size: 0.88rem;
     font-family: var(--font-mono);
+    white-space: pre-line;
+}
+
+.validation-result > span {
+    display: block;
+}
+
+.validation-warn,
+.validation-mock {
+    color: var(--accent);
+}
+
+#alertMessage,
+#confirmMessage {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+/* Builder notices (entry model / structure changes, legacy values, gates) */
+.builder-notices:empty {
+    display: none;
+}
+
+.builder-notice {
+    margin: 0 0 0.5rem;
+    padding: 0.45rem 0.7rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.84rem;
+    line-height: 1.4;
+    border: 1px solid var(--border-strong);
+}
+
+.notice-info {
+    border-color: rgba(79, 163, 255, 0.4);
+    background: var(--blue-dim);
+}
+
+.notice-warn {
+    border-color: rgba(240, 180, 41, 0.45);
+    background: var(--accent-dim);
+}
+
+.input-invalid {
+    border-color: var(--red) !important;
+}
+
+.field-hint.hint-error,
+.hint-error {
+    color: var(--red);
+}
+
+.unit-chip {
+    flex: 0 0 auto;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    padding: 0.05rem 0.3rem;
+}
+
+/* A wing value whose unit differs per strategy (or whose method is swept). */
+.unit-chip-mixed {
+    font-family: var(--font-body);
+    color: var(--accent-strong);
+    border-color: rgba(240, 180, 41, 0.45);
+}
+
+.param-row-note {
+    grid-column: 2 / -1;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+}
+
+/* Graduated take profit / stop loss: what a (minute, %) step means for the
+   chosen structure, then how the typed schedule reads. */
+.graduated-hint {
+    line-height: 1.4;
+}
+
+.graduated-hint-line {
+    display: block;
+}
+
+.graduated-reading {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.graduated-reading[hidden] {
+    display: none;
+}
+
+.graduated-reading-error {
+    font-family: var(--font-body);
+    color: var(--red);
+}
+
+/* While a schedule is typed, the entered value's field messages and red
+   border wait for the commit (change / blur): the "Reads as" line judges
+   the typed text, and its refusal marks the border instead. */
+.param-row[data-typing="1"] > .field-msgs {
+    display: none;
+}
+
+.param-row[data-typing="1"]:not(.graduated-typed-error) > .param-value.input-invalid {
+    border-color: var(--accent) !important;
+}
+
+.param-row[data-typing="1"].graduated-typed-error > .param-value {
+    border-color: var(--red) !important;
+}
+
+select:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
 }
 
 .validation-ok {
@@ -1164,7 +1993,7 @@ code {
 
 .param-row {
     display: grid;
-    grid-template-columns: minmax(180px, 260px) 1fr auto;
+    grid-template-columns: minmax(200px, 340px) 1fr auto;
     gap: 0.5rem;
     align-items: center;
     padding: 0.3rem 0;
@@ -1177,16 +2006,18 @@ code {
     min-width: 0;
 }
 
+/* Labels wrap rather than end in an ellipsis ("Short Put Delta (fractio..."). */
 .param-label {
     font-size: 0.85rem;
     font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
 }
 
 .badge-sm {
-    font-size: 0.62rem;
+    font-size: 0.66rem;
+    line-height: 1.2;
     padding: 0.1rem 0.3rem;
     border-radius: 4px;
     flex: 0 0 auto;
@@ -1209,10 +2040,84 @@ code {
 .sweep-ranges-header,
 .sweep-range-row {
     display: grid;
-    grid-template-columns: minmax(140px, 1.4fr) repeat(3, minmax(70px, 0.6fr)) minmax(120px, 1fr);
+    grid-template-columns: 3.4rem minmax(150px, 1.5fr) repeat(3, minmax(64px, 0.55fr)) minmax(120px, 1fr) 4.2rem;
     gap: 0.5rem;
     align-items: center;
     margin-bottom: 0.35rem;
+}
+
+.sweep-range-row.sweep-row-off > :not(.sweep-include):not(.sweep-range-name) {
+    opacity: 0.5;
+}
+
+.sweep-include {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+    justify-self: center;
+}
+
+.sweep-range-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.1rem 0.4rem;
+    min-width: 0;
+}
+
+.sweep-range-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+.sweep-current {
+    flex-basis: 100%;
+    font-weight: 400;
+    font-size: 0.72rem;
+    color: var(--text-faint);
+    white-space: normal;
+}
+
+.sweep-days {
+    grid-column: 3 / 7;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.8rem;
+    font-size: 0.82rem;
+}
+
+.sweep-day-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    cursor: pointer;
+}
+
+.sweep-count {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--accent-strong);
+    text-align: right;
+}
+
+.sweep-row-error {
+    grid-column: 2 / -1;
+    color: var(--red);
+    font-size: 0.78rem;
+}
+
+.sweep-row-error:empty {
+    display: none;
+}
+
+.sweep-plan {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    white-space: pre-line;
 }
 
 .sweep-ranges-header {
@@ -1223,17 +2128,17 @@ code {
     color: var(--text-muted, #8a93a3);
 }
 
-.sweep-range-name {
+.sweep-ranges-header .sweep-range-name,
+.sweep-range-label {
     font-size: 0.85rem;
     font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .sweep-range-row input {
     width: 100%;
-}/* Offline mock mode: synthetic results, so warn visibly. */
+}
+
+/* Offline mock mode: synthetic results, so warn visibly. */
 .mock-banner {
     margin: 1rem 0;
     padding: 0.75rem 1rem;
@@ -1257,4 +2162,1631 @@ code {
     color: var(--accent-warn, #c77b2b);
     font-size: 0.9rem;
     text-align: center;
+}
+
+/* Checkboxes inside sweep rows keep their natural size. */
+.sweep-range-row input.sweep-include,
+.sweep-range-row input.sweep-day {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+}
+
+/* ==========================================================================
+   Accessibility helpers
+   ========================================================================== */
+
+/* The hidden attribute always wins over component display rules (.btn etc.). */
+[hidden] {
+    display: none !important;
+}
+
+/* "Skip to Sweep Builder": off screen until it has keyboard focus. */
+.skip-link {
+    position: absolute;
+    left: 1rem;
+    top: -3rem;
+    z-index: 2000;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 700;
+    font-size: 0.875rem;
+    border-radius: var(--radius-sm);
+    padding: 0.5rem 0.9rem;
+    text-decoration: none;
+}
+
+.skip-link:focus {
+    top: 0.75rem;
+    outline: 2px solid var(--accent-strong);
+    outline-offset: 2px;
+}
+
+/* Skip-link target: focused by script / fragment, no ring of its own. */
+#sweepHeading:focus {
+    outline: none;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.btn:focus-visible,
+.modal-close:focus-visible,
+.th-sort:focus-visible,
+a:focus-visible,
+.checkbox-label input[type="checkbox"]:focus-visible,
+.runs-table input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.modal-content:focus {
+    outline: none;
+}
+
+body.modal-open {
+    overflow: hidden;
+}
+
+.modal-xl {
+    max-width: 1180px;
+}
+
+/* ==========================================================================
+   Header: API reachability chip
+   ========================================================================== */
+
+.api-chip {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.api-chip.api-up { color: var(--green); background: var(--green-dim); border-color: rgba(61, 220, 132, 0.35); }
+.api-chip.api-down { color: var(--red); background: var(--red-dim); border-color: rgba(255, 92, 92, 0.4); }
+.api-chip.api-mock { color: var(--violet); background: var(--violet-dim); border-color: rgba(178, 140, 255, 0.35); }
+
+.status-indicator.status-degraded {
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent-dim);
+}
+
+/* ==========================================================================
+   Sweep form: objectives and optimizer settings
+   ========================================================================== */
+
+.objective-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.objective-row {
+    display: grid;
+    grid-template-columns: minmax(180px, 2fr) minmax(130px, 1fr) auto;
+    gap: 0.6rem;
+    align-items: center;
+}
+
+.objective-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 0.4rem;
+}
+
+.mode-knobs {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.9rem 1rem 0.2rem;
+    margin-bottom: 1.1rem;
+    background: var(--bg-inset);
+}
+
+.mode-knobs legend {
+    padding: 0 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-strong);
+}
+
+/* ==========================================================================
+   Queue cards
+   ========================================================================== */
+
+.active-progress {
+    margin-bottom: 1.1rem;
+}
+
+.active-progress-label {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin-bottom: 0.35rem;
+}
+
+.sweep-card-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.sweep-card-head h4 {
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sweep-id {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.sweep-meta,
+.sweep-counts,
+.sweep-timing,
+.sweep-best {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.1rem;
+}
+
+/* "best run #N (Total P&L ...)" reads as one item, not two spaced flex items. */
+.sweep-best-run {
+    display: inline-flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.sweep-best-run .btn-link {
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.sweep-meta span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sweep-timing {
+    color: var(--text-muted);
+    font-family: var(--font-mono) !important;
+    font-size: 0.78rem !important;
+}
+
+.count-failed {
+    color: var(--red);
+    font-weight: 700;
+}
+
+.in-flight {
+    color: var(--accent-strong);
+}
+
+/* A running batch with backtests in flight: moving stripes on the bar. */
+.sweep-progress-live {
+    background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(240, 180, 41, 0.22) 0 8px,
+        rgba(240, 180, 41, 0.06) 8px 16px
+    );
+    background-size: 200% 100%;
+    animation: progress-stripes 1.2s linear infinite;
+}
+
+@keyframes progress-stripes {
+    from { background-position: 0 0; }
+    to { background-position: -45px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sweep-progress-live { animation: none; }
+}
+
+.btn-link {
+    background: none;
+    border-color: transparent;
+    color: var(--blue);
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.btn-link:hover {
+    background: none;
+    border-color: transparent;
+    text-decoration: underline;
+}
+
+.source-badge {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.12rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    color: var(--text-muted);
+}
+
+.source-badge.source-live { color: var(--green); background: var(--green-dim); border-color: rgba(61, 220, 132, 0.35); }
+.source-badge.source-mock { color: var(--violet); background: var(--violet-dim); border-color: rgba(178, 140, 255, 0.35); }
+
+.badge-warn {
+    background: var(--accent-dim);
+    color: var(--accent-strong);
+    border: 1px solid rgba(240, 180, 41, 0.35);
+    font-size: 0.62rem;
+    padding: 0.08rem 0.4rem;
+}
+
+.error-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding-left: 1.4rem;
+}
+
+.error-list-head {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.25rem;
+}
+
+.error-list-strategy {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+.error-list-msg {
+    margin: 0;
+    color: var(--red);
+    font-size: 0.8rem;
+    max-height: 12rem;
+    overflow: auto;
+}
+
+/* ==========================================================================
+   Results: filters, correlator, table, pager
+   ========================================================================== */
+
+.results-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.results-updated {
+    margin-left: auto;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+}
+
+.results-filters {
+    margin-bottom: 0.5rem;
+}
+
+.pareto-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1.2rem;
+    margin-top: 0.9rem;
+}
+
+.inline-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.inline-select select {
+    width: auto;
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+    font-size: 0.82rem;
+}
+
+.pareto-status,
+.plot-note {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.plot-note {
+    margin: 0.6rem 0 0;
+}
+
+.compare-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.75rem;
+}
+
+.th-sort {
+    background: none;
+    border: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.th-sort:hover {
+    color: var(--text);
+}
+
+.sort-arrow {
+    font-size: 0.65rem;
+    color: var(--accent);
+    min-width: 0.7rem;
+}
+
+/* "smallest first" under a drawdown header: the order named by size, on
+   its own line so the column does not widen. */
+.th-sort:has(.sort-note) {
+    display: inline-grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    align-items: center;
+    column-gap: 0.3rem;
+    row-gap: 0.05rem;
+    text-align: left;
+}
+
+.sort-note {
+    grid-column: 1 / -1;
+    font-size: 0.62rem;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--text-faint);
+    white-space: nowrap;
+}
+
+.runs-table .col-select {
+    width: 2.2rem;
+    padding-right: 0;
+}
+
+.runs-table .cell-strategy {
+    display: inline-block;
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+}
+
+.cell-note {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+}
+
+/* The Actions column stays visible when the table scrolls sideways. */
+.runs-table .col-actions {
+    position: sticky;
+    right: 0;
+    background: var(--bg-raised);
+    box-shadow: -8px 0 8px -8px rgba(0, 0, 0, 0.6);
+}
+
+.runs-table thead .col-actions {
+    background: var(--bg-inset);
+}
+
+.runs-table tbody tr:hover .col-actions {
+    background: var(--bg-hover);
+}
+
+.runs-table td.col-actions .btn {
+    margin-right: 0.25rem;
+}
+
+.runs-table tr.row-failed td:not(.col-actions) {
+    color: var(--text-muted);
+}
+
+.runs-table tr.table-state td {
+    font-family: var(--font-body);
+    color: var(--text-muted);
+    text-align: center;
+    padding: 1.5rem 1rem;
+    white-space: normal;
+}
+
+.runs-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin-top: 0.75rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.runs-pager-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.runs-pager-controls select {
+    width: auto;
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+}
+
+/* ==========================================================================
+   Run detail
+   ========================================================================== */
+
+.run-detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.9rem;
+}
+
+.run-detail-meta {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+.run-warnings {
+    margin: 0 0 1rem;
+    padding: 0.6rem 0.9rem 0.6rem 1.8rem;
+    border: 1px solid rgba(240, 180, 41, 0.35);
+    background: var(--accent-dim);
+    border-radius: var(--radius-sm);
+    color: var(--accent-strong);
+    font-size: 0.85rem;
+}
+
+.run-warning {
+    color: var(--accent-strong);
+    font-size: 0.85rem;
+    white-space: pre-line;
+}
+
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.metrics-section {
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.2rem 0.9rem 0.6rem;
+}
+
+.metrics-section dl {
+    margin: 0;
+}
+
+.metric-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.28rem 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.85rem;
+}
+
+.metric-row:last-child {
+    border-bottom: none;
+}
+
+.metric-row dt {
+    color: var(--text-muted);
+}
+
+.metric-row dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+/* A worded value ("Counted as") reads as text, not as a figure. */
+.metric-row dd.metric-text {
+    font-family: var(--font-body);
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+.metric-row dd.metric-missing {
+    color: var(--text-faint);
+}
+
+.chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.chart-box {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-inset);
+    min-height: 120px;
+    overflow: hidden;
+}
+
+.seasonality-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 0.9rem;
+}
+
+.seasonality-chart.wide {
+    grid-column: 1 / -1;
+}
+
+.params-table td:first-child {
+    width: 40%;
+}
+
+.params-table td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.compare-table td,
+.compare-table th {
+    white-space: nowrap;
+}
+
+/* ==========================================================================
+   Narrow layouts (1024 px and below)
+   ========================================================================== */
+
+@media (max-width: 1100px) {
+    .top-bar .container {
+        flex-wrap: wrap;
+    }
+
+    .auth-status {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    .runs-table th,
+    .runs-table td {
+        padding-left: 0.55rem;
+        padding-right: 0.55rem;
+    }
+
+    .runs-table .cell-strategy {
+        max-width: 10rem;
+    }
+}
+/* --------------------------------------------------------------------------
+   Definition provenance (schema 2.0: source, unsupported, notes)
+   -------------------------------------------------------------------------- */
+.strategy-card p.strategy-source {
+    font-family: var(--font-body);
+    font-size: 0.76rem;
+    color: var(--text-faint);
+    overflow-wrap: anywhere;
+}
+
+.unsupported-wrap {
+    position: relative;
+    display: inline-block;
+}
+
+button.badge-unsupported {
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.7rem;
+    padding: 0.18rem 0.55rem;
+}
+
+button.badge-unsupported:hover,
+button.badge-unsupported[aria-expanded="true"] {
+    border-color: var(--accent);
+}
+
+button.badge-unsupported:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Part of the card's flow (between the badges and the actions): it never
+   covers the card's buttons or a neighbour and the list scrolls to show it. */
+.unsupported-popover {
+    position: static;
+    width: 100%;
+    max-height: 18rem;
+    overflow: auto;
+    padding: 0.65rem 0.8rem;
+    background: var(--bg-raised);
+    border: 1px solid rgba(240, 180, 41, 0.45);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow);
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--text);
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.unsupported-popover .unsupported-head {
+    margin: 0 0 0.35rem;
+    font-family: var(--font-body);
+    color: var(--accent-strong);
+}
+
+.unsupported-popover ul,
+.provenance-list {
+    margin: 0;
+    padding-left: 1.1rem;
+}
+
+.unsupported-popover li + li,
+.provenance-list li + li {
+    margin-top: 0.25rem;
+}
+
+.builder-provenance {
+    margin: 0 0 0.75rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-inset);
+    font-size: 0.84rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.builder-provenance p {
+    margin: 0 0 0.35rem;
+}
+
+.builder-provenance p:last-child {
+    margin-bottom: 0;
+}
+
+.provenance-doc {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+}
+
+.provenance-quote {
+    margin: 0 0 0.45rem;
+    padding-left: 0.6rem;
+    border-left: 2px solid var(--border-strong);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    white-space: pre-wrap;
+}
+
+.provenance-unsupported {
+    margin: 0.35rem 0;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid rgba(240, 180, 41, 0.45);
+    border-radius: var(--radius-sm);
+    background: var(--accent-dim);
+}
+
+.provenance-label {
+    color: var(--accent-strong);
+}
+
+.provenance-notes {
+    color: var(--text-muted);
+    white-space: pre-line;
+}
+
+.library-notice {
+    margin: 0 0 0.8rem;
+    padding: 0.45rem 0.7rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    font-size: 0.84rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.last-sweep-plan {
+    display: block;
+    margin-top: 0.6rem;
+    color: var(--text-muted);
+    white-space: pre-line;
+}
+
+.sweep-settings {
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.76rem !important;
+}
+
+/* --------------------------------------------------------------------------
+   Rework round 1 nits
+   -------------------------------------------------------------------------- */
+
+/* The empty-library note spans the whole grid instead of one 320px column. */
+.strategy-list > .empty-note {
+    grid-column: 1 / -1;
+}
+
+/* Code shows "==" and "!=" as typed: no JetBrains Mono ligatures. */
+pre,
+code,
+.run-starlark,
+#starlarkCode,
+#builderCode {
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
+}
+
+/* Generator warnings kept from the last import (until the strategy is saved). */
+.badge-import-warning {
+    cursor: help;
+}
+
+.badge-import-warning:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.provenance-untraceable {
+    color: var(--text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Rework round 2 (UX review 2)
+   -------------------------------------------------------------------------- */
+
+/* Link-buttons ("Download .star") look like the buttons beside them. */
+a.btn,
+a.btn:hover,
+a.btn:visited {
+    text-decoration: none;
+    color: var(--text);
+}
+
+/* The plan preview's blocking message is red (it is declared after the
+   generic .hint-error, so it needs its own rule) with a bar and an icon,
+   so it does not depend on colour alone. A warning (not blocking) is amber. */
+.sweep-plan.hint-error,
+.sweep-plan.hint-warn {
+    text-align: left;
+    padding: 0.35rem 0.6rem;
+    border-left: 3px solid var(--red);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: var(--red-dim);
+}
+
+.sweep-plan.hint-error {
+    color: var(--red);
+}
+
+.sweep-plan.hint-error::before {
+    content: "\26A0\FE0E  Fix before starting: ";
+    font-weight: 700;
+}
+
+.sweep-plan.hint-warn {
+    color: var(--accent-strong);
+    border-left-color: var(--accent);
+    background: var(--accent-dim);
+}
+
+.sweep-plan.hint-warn::before {
+    content: "\26A0\FE0E  ";
+    font-weight: 700;
+}
+
+/* Optimizer field errors, under the field (same red as the range rows). */
+.knob-error {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.78rem;
+}
+
+/* A sweep row: what it sends when that is easy to miss (Values list, 1 value). */
+.sweep-row-note {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.6rem;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+}
+
+.sweep-row-note.is-single {
+    color: var(--accent-strong);
+}
+
+.sweep-row-note .btn-sm {
+    font-size: 0.74rem;
+    padding: 0.18rem 0.55rem;
+}
+
+/* Inputs a row ignores (its Values list replaces the range) read as off. */
+.sweep-range-row input:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    background: transparent;
+    border-style: dashed;
+}
+
+/* Seasonality: weekday and hour side by side, the month chart (and a chart
+   without a partner) across the grid. Fixed tracks, so a chart never keeps
+   a width it was drawn at before the grid filled. */
+.seasonality-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 760px) {
+    .seasonality-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Run detail parameters: catalog label with the stored key below it. */
+.params-table .param-name-cell .param-label {
+    display: block;
+    color: var(--text);
+}
+
+.params-table .param-name-cell .param-key {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+.params-table td.param-value-cell {
+    font-family: var(--font-body);
+}
+
+/* "Counted as": the label stays on one line next to its worded value. */
+.metric-row-text dt {
+    white-space: nowrap;
+}
+
+/* Results table: strategy name with its ID below (full name in the tooltip). */
+.runs-table .cell-strategy {
+    display: inline-flex;
+    flex-direction: column;
+    vertical-align: middle;
+    line-height: 1.3;
+    max-width: 11rem;
+}
+
+@media (max-width: 1100px) {
+    .runs-table .cell-strategy {
+        max-width: 10rem;
+    }
+}
+
+/* "sessions" sits under the count, so the column stays as narrow as the number. */
+.runs-table .col-trade_count .cell-note {
+    display: block;
+    line-height: 1.2;
+}
+
+.runs-table .cell-strategy-name,
+.runs-table .cell-strategy-id {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.runs-table .cell-strategy-id {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+/* Library cards: every badge and chip on one type scale. */
+.strategy-badges .badge,
+.strategy-badges button.badge {
+    font-size: 0.7rem;
+    line-height: 1.3;
+    padding: 0.18rem 0.55rem;
+}
+
+/* The library list fits the window below where it starts (strategyUI.fitLibraryList). */
+.strategy-list {
+    max-height: var(--library-max-height, min(70vh, 900px));
+}
+
+/* "1. Strategies" uses the full width of the builder. */
+.sweep-select-block {
+    --selection-max: none;
+}
+
+/* Picker tag column: the library's full tag ("WhisperTrades" / "Custom"),
+   always on one line: the badge never breaks mid-word (the cells around it
+   wrap anywhere), and the column is wide enough for "WHISPERTRADES" at
+   every width the picker opens at (1366 and up). */
+.picker-table col.col-tag {
+    width: 9.5rem;
+}
+
+.picker-table td.col-tag .badge {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+    display: inline-block;
+    max-width: 100%;
+}
+
+/* The id line of a picker row, with the unsupported count after the id. */
+.picker-id-line {
+    display: block;
+    font-size: 0.72rem;   /* the id's own size, so the line is no taller than before */
+    line-height: 1.3;
+}
+
+.picker-id-line .picker-id {
+    display: inline;
+}
+
+.picker-id-line .badge-unsupported-chip {
+    margin-left: 0.45rem;
+    vertical-align: 1px;
+}
+
+.badge-unsupported-chip {
+    cursor: help;
+}
+
+/* A completed sweep that ran nothing new (every combination was cached). */
+.sweep-cached-note {
+    margin: 0;
+    padding: 0.35rem 0.6rem;
+    border-left: 3px solid var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent-strong);
+    font-size: 0.82rem;
+}
+
+/* Alert dialog: the OK button sits in a footer outside the scrolling body. */
+.modal-footer {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 0.85rem 1.4rem 1rem;
+    border-top: 1px solid var(--border);
+}
+
+#alertModal .modal-body {
+    max-height: min(70vh, calc(100vh - 13rem));
+}
+
+#alertMessage {
+    font-size: 0.92rem;
+}
+
+#alertMessage.alert-structured {
+    white-space: normal;
+}
+
+/* Import report: sections with collapsible lists. */
+.import-report {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.import-headline {
+    font-weight: 600;
+    margin: 0;
+}
+
+.import-section {
+    border: 1px solid var(--border);
+    border-left-width: 3px;
+    border-radius: var(--radius-sm);
+    padding: 0.45rem 0.7rem;
+    background: var(--bg-inset);
+}
+
+.import-level-error { border-left-color: var(--red); }
+.import-level-warn { border-left-color: var(--accent); }
+.import-level-info { border-left-color: var(--border-strong); }
+
+.import-section > summary,
+.import-group > summary,
+.import-item-detail > summary {
+    cursor: pointer;
+}
+
+.import-section-title {
+    font-weight: 600;
+}
+
+.import-list,
+.import-sublist {
+    margin: 0.4rem 0 0.2rem;
+    padding-left: 1.2rem;
+    font-size: 0.84rem;
+    line-height: 1.45;
+}
+
+.import-list > li + li,
+.import-sublist > li + li {
+    margin-top: 0.3rem;
+}
+
+.import-item-detail,
+.import-group {
+    margin-top: 0.25rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.import-group {
+    margin-left: 0.4rem;
+}
+
+.runs-table .cell-strategy-name {
+    font-family: var(--font-body);
+}
+
+/* Laptop widths: tighter cells, so the strategy names and the sessions note
+   fit without pushing Trades under the sticky Actions column. */
+@media (max-width: 1480px) {
+    .runs-table:not(.params-table):not(.compare-table) th,
+    .runs-table:not(.params-table):not(.compare-table) td {
+        padding-left: 0.6rem;
+        padding-right: 0.6rem;
+    }
+}
+
+/* Inline field messages of the strategy builder: under the field they name.
+   Errors are red with a bar (and block Save), warnings amber; the text says
+   which, so the colour is not the only cue. */
+.field-msgs {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-top: 0.15rem;
+}
+
+.form-group > .field-msgs {
+    margin-top: 0.3rem;
+}
+
+.field-msg {
+    display: block;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    padding: 0.15rem 0.5rem;
+    border-left: 3px solid var(--accent);
+    color: var(--accent-strong);
+    background: var(--accent-dim);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.field-msg-error {
+    border-left-color: var(--red);
+    color: var(--red);
+    background: var(--red-dim);
+}
+
+.field-msg-error::before {
+    content: "Error: ";
+    font-weight: 700;
+}
+
+.field-msg-warn::before {
+    content: "Warning: ";
+    font-weight: 700;
+}
+
+.notice-error {
+    border-color: rgba(255, 92, 92, 0.5);
+    background: var(--red-dim);
+    color: var(--red);
+}
+
+[aria-invalid="true"] {
+    border-color: var(--red) !important;
+}
+
+/* A stored deprecated parameter: shown read-only with what it folds into. */
+.param-row-deprecated .param-value {
+    opacity: 0.75;
+    font-style: italic;
+}
+
+/* Builder code preview: what each header block of the generated source is. */
+.code-legend {
+    margin: 0.35rem 0 0.5rem;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.code-legend summary {
+    cursor: pointer;
+    color: var(--text);
+}
+
+.code-legend dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.2rem 0.7rem;
+    margin: 0.35rem 0 0;
+}
+
+.code-legend dt {
+    font-family: var(--font-mono);
+    color: var(--text);
+}
+
+.code-legend dd {
+    margin: 0;
+}
+
+/* A control that does not apply to the current choice (e.g. the Pareto
+   checkbox with a parameter axis): dimmed, and its title says why. */
+.checkbox-label.is-disabled,
+.inline-select:has(select:disabled) {
+    opacity: 0.55;
+}
+
+.cell-cached .cell-note {
+    font-size: 0.72rem;
+}
+
+/* A cancelled sweep's bar is neutral (it stopped on request, not a failure);
+   a failed one is red. */
+.sweep-progress-bar.is-cancelled {
+    background: var(--text-muted);
+}
+
+.sweep-progress-bar.is-failed {
+    background: var(--red);
+}
+
+/* Finished sweeps: a collapsible list under the active ones. */
+.finished-sweeps {
+    display: block;
+}
+
+.finished-sweeps > summary {
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding: 0.3rem 0;
+}
+
+.finished-sweeps[open] > summary {
+    margin-bottom: 0.5rem;
+}
+
+.finished-sweeps > .strategy-card + .strategy-card {
+    margin-top: 0.75rem;
+}
+
+/* --------------------------------------------------------------------------
+   Results table width (round 3 rework): every column, MAR included, fits the
+   container at 1366 and 1920 px, so the sticky Actions column never covers
+   Trades. Cells are a little tighter, the cached / re-run note sits under
+   the sweep number, and a failed run's "Why?" lives in its P&L cell.
+   -------------------------------------------------------------------------- */
+.runs-table:not(.params-table):not(.compare-table) th,
+.runs-table:not(.params-table):not(.compare-table) td {
+    padding-left: 0.7rem;
+    padding-right: 0.7rem;
+}
+
+@media (max-width: 1480px) {
+    .runs-table:not(.params-table):not(.compare-table) th,
+    .runs-table:not(.params-table):not(.compare-table) td {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+    }
+
+    .runs-table .cell-strategy {
+        max-width: 10rem;
+    }
+}
+
+.runs-table .cell-cached .cell-note {
+    display: block;
+    line-height: 1.2;
+}
+
+.runs-table td.col-total_pnl .run-why {
+    padding: 0 0.2rem;
+    font-size: 0.74rem;
+    vertical-align: baseline;
+}
+
+/* Opaque, with a rule on its left: it never shows the cells it scrolls over. */
+.runs-table .col-actions {
+    border-left: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+.runs-table td.col-actions .btn:last-child {
+    margin-right: 0;
+}
+
+/* Compare: label column + one column per run, value cells wrap, so three
+   runs fit at 1366 px without sideways scrolling. More runs scroll, with the
+   label column and the run header row kept in view. */
+.compare-table {
+    table-layout: fixed;
+    width: 100%;
+    min-width: calc(12rem + var(--compare-runs, 2) * 8.5rem);
+}
+
+.compare-table th,
+.compare-table td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+}
+
+.compare-table th:first-child,
+.compare-table td:first-child {
+    width: 12rem;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--bg-raised);
+    box-shadow: 8px 0 8px -8px rgba(0, 0, 0, 0.6);
+}
+
+.compare-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg-inset);
+}
+
+.compare-table thead th:first-child {
+    z-index: 3;
+    background: var(--bg-inset);
+}
+
+.compare-table .compare-strategy-id {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+/* Start Sweep while the backend queues it. */
+#startSweepBtn[aria-busy="true"] {
+    cursor: progress;
+}
+
+.sweep-launch-status {
+    margin-top: 0.5rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.sweep-plan[aria-busy="true"] {
+    cursor: progress;
+}
+
+/* The Saved notice lists its generator warnings one per line. */
+.library-notice-list {
+    margin: 0.3rem 0 0;
+    padding-left: 1.2rem;
+}
+
+.library-notice-list li + li {
+    margin-top: 0.2rem;
+}
+
+.compare-table .compare-strategy {
+    font-family: var(--font-body);
+}
+
+/* The add-parameter menu says what it leaves out (and why) under it. */
+.param-add-row {
+    flex-wrap: wrap;
+}
+
+.param-add-row .param-add-hidden {
+    flex-basis: 100%;
+    margin-top: 0.3rem;
+    text-align: right;
+    color: var(--text-muted);
+    font-size: 0.74rem;
+}
+
+/* The unsupported panel reads in the body font throughout (its group
+   headings included), like the builder's provenance box. */
+.unsupported-popover,
+.unsupported-popover .unsupported-group,
+.unsupported-popover li {
+    font-family: var(--font-body);
+}
+
+.unsupported-popover .unsupported-group,
+.provenance-unsupported .provenance-group {
+    margin: 0.45rem 0 0.2rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+/* Developer notes of a library definition: kept, but behind a disclosure. */
+.provenance-technical {
+    margin-top: 0.35rem;
+    color: var(--text-muted);
+}
+
+.provenance-technical > summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+}
+
+.provenance-technical > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.provenance-technical p {
+    margin: 0.35rem 0 0;
+    font-size: 0.78rem;
+}
+
+.provenance-technical code,
+.provenance-doc-path {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    overflow-wrap: anywhere;
+}
+
+/* A checkbox that does not apply (the Pareto toggle with a parameter axis):
+   grey instead of the amber "on" look, and its label muted. */
+.checkbox-label input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+    border-color: var(--border);
+    background: var(--bg-inset);
+}
+
+.checkbox-label input[type="checkbox"]:disabled:checked {
+    background: var(--text-muted);
+    border-color: var(--text-muted);
+}
+
+.checkbox-label.is-disabled,
+.checkbox-label:has(input[type="checkbox"]:disabled) {
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+
+/* Start Sweep while the backend queues it: it keeps the focus (never
+   disabled), so it is dimmed instead and a second press does nothing. */
+#startSweepBtn[aria-disabled="true"] {
+    opacity: 0.7;
+}
+
+/* --------------------------------------------------------------------------
+   Backtest windows: the platform sessions each backtest covered.
+   -------------------------------------------------------------------------- */
+
+/* Results: one line above the chart and the table (one per data source when
+   the runs in view mix them). The warning part is amber with a bar, so it
+   does not depend on colour alone. */
+.results-window {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin: 0 0 1rem;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+}
+
+.results-window[hidden] {
+    display: none;
+}
+
+.results-window .window-line {
+    display: block;
+    line-height: 1.5;
+}
+
+.results-window .window-title {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.results-window .window-range {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--text);
+}
+
+.results-window .window-warn {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0.05rem 0.5rem;
+    border-left: 3px solid var(--accent);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: var(--accent-dim);
+    color: var(--accent-strong);
+}
+
+/* Table: under the status badge, so the column does not get wider. */
+.runs-table .window-note {
+    display: block;
+    line-height: 1.2;
+    margin-top: 0.15rem;
+    white-space: nowrap;
+}
+
+.runs-table .window-note.is-older {
+    color: var(--accent-strong);
+    font-weight: 700;
+}
+
+.runs-table .window-note.is-older::before {
+    /* (a hex escape eats one space: the gap is a no-break space) */
+    content: "\26A0\FE0E\00A0";
+}
+
+.runs-table .window-note.is-unknown {
+    color: var(--text-faint);
+}
+
+/* Run detail: the window and slippage rows above the metrics. */
+.run-window {
+    margin: 0 0 0.9rem;
+}
+
+.run-window-rows {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.6rem;
+    margin: 0;
+    padding: 0.45rem 0.9rem;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+}
+
+.run-window-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.run-window-row dt {
+    color: var(--text-muted);
+}
+
+.run-window-row dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+}
+
+.run-window-row dd.metric-missing {
+    color: var(--text-faint);
+}
+
+.run-window-note {
+    margin-top: 0.4rem;
+    padding: 0.3rem 0.6rem;
+    border-left: 3px solid var(--accent);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: var(--accent-dim);
+    color: var(--accent-strong);
+    font-size: 0.82rem;
+}
+
+/* Compare: a window older than the newest of the compared runs. */
+.compare-window.is-older {
+    color: var(--accent-strong);
+}
+
+/* Sweep Builder: what every backtest covers, under the launch area. */
+.sweep-window-note {
+    margin-top: 0.6rem;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.sweep-window-note:empty {
+    display: none;
+}
+
+.sweep-window-note .window-range {
+    font-family: var(--font-mono);
+    color: var(--text);
+}
+
+/* Queue card: the sweep's window, amber when its runs end early. */
+.sweep-list .strategy-card p.sweep-window {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--text-muted);
+}
+
+.sweep-list .strategy-card p.sweep-window.is-stale {
+    color: var(--accent-strong);
+}
+
+/* --------------------------------------------------------------------------
+   Queue: the sweep list scrolls inside its panel (about three cards and a
+   peek of the next; queueUI.fitList sets --queue-max-height from the cards
+   as rendered, this max-height is the fallback until it has).
+   -------------------------------------------------------------------------- */
+.sweep-list {
+    max-height: var(--queue-max-height, min(78vh, 56rem));
+    overflow-y: auto;
+    /* Room for the cards' focus rings and the scrollbar. */
+    padding: 0.15rem 0.35rem 0.15rem 0.15rem;
+    scroll-padding-block: 0.4rem;
+}
+
+.sweep-list.is-scrollable {
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+}
+
+.sweep-list:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* A card the page just pointed at (a new sweep, "View runs"). */
+.sweep-list .sweep-card.is-revealed {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
 }

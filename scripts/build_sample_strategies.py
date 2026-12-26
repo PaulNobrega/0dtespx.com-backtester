@@ -1,232 +1,305 @@
-"""Author the 0DTE SPX strategy library from the WhisperTrades docs.
+"""Build the sample strategy files from the canonical set, and check both.
 
-Writes ``samples/strategies_library.json``: one entry per SPX strategy described
-in ``whispertrades_docs/*.md``, each pinned to 0DTE with a signal_type the
-generator supports and a defined-risk structure the platform accepts.
+The canonical 0DTE SPX strategy set is ``samples/strategies_import.json``; every
+entry there is derived by hand from the document it cites in ``source``. The
+three ``samples/*.json`` files are documented subsets generated from it
+(``SAMPLE_FILES`` below). They carry their own ``strategy_id`` (a file prefix
+plus the canonical id) so importing a sample never overwrites a canonical
+definition, plus ``derived_from`` and optional sweep ranges.
+
+Usage::
+
+    python scripts/build_sample_strategies.py                    # regenerate samples/*.json
+    python scripts/build_sample_strategies.py --check            # check, exit 1 on any error
+    python scripts/build_sample_strategies.py --check --sources-only   # skip the harness run
+
+``--check`` runs the checks the unit suite runs:
+
+* ``tests/test_strategy_sources.py``: the files' form, every value against its
+  cited source, coverage of the source documents, and the samples equal to a
+  fresh regeneration;
+* ``tests/test_strategy_set.py``: every distinct canonical and sample
+  definition goes through the import path, generates, and its Starlark is run
+  in the mock-ctx harness over synthetic sessions (entries, legs and exits are
+  judged by what the strategy does); every combination of a sample's sweep
+  values is a valid definition.
+
+The backend runs in mock mode against a throw-away database. Definitions with a
+daily SMA, an IV rank or an EMA crossover embed bundled market data (always on;
+private backtesting only). Writing the samples only copies definitions and
+generates no code.
 """
 
-from __future__ import annotations
-
+import argparse
+import contextlib
 import json
+import os
+import sys
+import tempfile
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "samples" / "strategies_library.json"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-# (id, name, doc source, signal_type, structure, params)
-LIBRARY: list[tuple[str, str, str, str, str, dict]] = [
-    ("pcs_vix_filtered_0dte", "0DTE VIX-Filtered Put Credit Spread",
-     "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S1", "iv", "pcs",
-     {"DIRECTION": "put", "SHORT_PUT_DELTA": 0.20, "SPREAD_WIDTH": 5.0,
-      "VIX_MIN": 10.0, "VIX_MAX": 25.0, "PROFIT_TARGET_PCT": 0.25,
-      "STOP_LOSS_PCT": 2.0, "MAX_DAILY_TRADES": 1}),
+CANONICAL = ROOT / "samples" / "strategies_import.json"
+SAMPLES_DIR = ROOT / "samples"
 
-    ("ccs_iv_rank_breakout", "0DTE IV-Rank Call Credit Spread",
-     "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S2", "iv", "ccs",
-     {"DIRECTION": "call", "SHORT_CALL_DELTA": 0.16, "SPREAD_WIDTH": 5.0,
-      "IV_RANK_MIN": 30.0, "IV_RANK_MAX": 90.0,
-      "PROFIT_TARGET_PCT": 0.40, "STOP_LOSS_PCT": 2.0, "MAX_DAILY_TRADES": 1}),
-
-    ("orb_short_call_0dte", "0DTE Opening Range Breakout Short Call",
-     "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md ORB", "orb", "ccs",
-     {"DIRECTION": "call", "SHORT_CALL_DELTA": 0.25, "SPREAD_WIDTH": 5.0,
-      "ORB_RANGE_END": "10:15", "ORB_DIRECTION": "UP",
-      "ORB_PADDING_PCT": 0.05, "ORB_CONFIRMATION_CANDLES": 1,
-      "PROFIT_TARGET_PCT": 0.25, "MAX_DAILY_TRADES": 2}),
-
-    ("beta_weight_put_debit", "0DTE SPX Beta-Weight Put Debit Spread",
-     "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S4", "beta", "put_debit_spread",
-     {"DIRECTION": "put", "SHORT_PUT_DELTA": 0.25, "SPREAD_WIDTH": 5.0,
-      "BETA_WEIGHT_ENABLED": True, "BETA_WEIGHT_MIN": 0.8, "BETA_WEIGHT_MAX": 1.2,
-      "MOVE_FROM_OPEN": 0.3, "PROFIT_TARGET_PCT": 0.40, "STOP_LOSS_PCT": 0.5,
-      "MAX_DAILY_TRADES": 1}),
-
-    ("ccs_vix_iv_dual_filter", "0DTE VIX+IV Dual Filter Call Credit Spread",
-     "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S5", "iv", "ccs",
-     {"DIRECTION": "call", "SHORT_CALL_DELTA": 0.20, "SPREAD_WIDTH": 5.0,
-      "VIX_MAX": 25.0, "IV_RANK_MAX": 50.0,
-      "PROFIT_TARGET_PCT": 0.20, "USE_TRAILING_STOP": True,
-      "ARM_PCT": 0.10, "TRAIL_PCT": 0.50, "MAX_DAILY_TRADES": 1}),
-
-    ("pcs_price_vs_sma_pullback", "0DTE Price-vs-SMA Pullback Short Put",
-     "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S6", "trend", "pcs",
-     {"DIRECTION": "put", "SHORT_PUT_DELTA": 0.25, "SPREAD_WIDTH": 5.0,
-      "SMA_ENABLED": True, "SMA_LENGTH": 20, "SMA_PRICE_MODE": "PRICE_BELOW_SMA",
-      "SMA_THRESHOLD_PCT": 0.1, "VIX_MAX": 30.0,
-      "PROFIT_TARGET_PCT": 0.25, "MAX_DAILY_TRADES": 1}),
-
-    ("ic_event_avoidance", "0DTE Economic-Event-Avoidance Iron Condor",
-     "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S7", "time", "ic",
-     {"DIRECTION": "both", "SHORT_PUT_DELTA": 0.16, "SHORT_CALL_DELTA": 0.16,
-      "WING_WIDTH": 5.0, "FOMC_AVOIDANCE_DAYS": 1, "CPI_AVOIDANCE_DAYS": 1,
-      "NFP_AVOIDANCE_DAYS": 1, "OPEX_AVOIDANCE_DAYS": 1,
-      "ENTRY_TIME_START": "10:00", "ENTRY_TIME_END": "15:00",
-      "PROFIT_TARGET_PCT": 0.25, "MAX_DAILY_TRADES": 1}),
-
-    ("gex_short_straddle", "0DTE GEX Short Straddle (defined risk)",
-     "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S8", "gex", "short_straddle",
-     {"DIRECTION": "both", "SHORT_PUT_DELTA": 0.50, "SHORT_CALL_DELTA": 0.50,
-      "WING_WIDTH": 25.0, "GEX_ENABLED": True, "GEX_MIN": 0.0,
-      "GEX_FROM_CALL_WALL_PCT": 1.0, "GEX_FROM_PUT_WALL_PCT": 1.0,
-      "GEX_FROM_FLIP_PCT": 0.0, "PROFIT_TARGET_PCT": 0.25, "MAX_DAILY_TRADES": 1}),
-
-    ("sequential_theta_harvest", "0DTE Sequential Theta Harvesting",
-     "10_MECHANICAL_STRATEGIES_FOR_BACKTESTING.md S9", "time", "pcs",
-     {"DIRECTION": "put", "SHORT_PUT_DELTA": 0.25, "SPREAD_WIDTH": 5.0,
-      "MINUTES_BETWEEN_POSITIONS": 60, "MAX_DAILY_TRADES": 3,
-      "ENTRY_TIME_START": "09:45", "ENTRY_TIME_END": "14:00",
-      "PROFIT_TARGET_PCT": 0.20, "USE_TRAILING_STOP": True,
-      "ARM_PCT": 0.20, "TRAIL_PCT": 1.0}),
-
-    ("short_strangle_0dte", "0DTE Short Strangle",
-     "whispertrades-50-strategies.md #15", "time", "short_strangle",
-     {"DIRECTION": "both", "SHORT_PUT_DELTA": 0.16, "SHORT_CALL_DELTA": 0.16,
-      "STRANGLE_LONG_VALUE": 25.0, "PROFIT_TARGET_PCT": 0.25,
-      "STOP_LOSS_PCT": 2.0, "MAX_DAILY_TRADES": 1}),
-
-    ("gex_flip_regime_strangle", "0DTE GEX-Flip Regime Strangle",
-     "whispertrades-50-strategies.md #20", "gex", "short_strangle",
-     {"DIRECTION": "both", "SHORT_PUT_DELTA": 0.16, "SHORT_CALL_DELTA": 0.16,
-      "STRANGLE_LONG_VALUE": 25.0, "GEX_ENABLED": True, "GEX_MIN": 0.0,
-      "PROFIT_TARGET_PCT": 0.50, "MAX_DAILY_TRADES": 1}),
-
-    ("iv_diff_contango_strangle", "0DTE IV-Diff Contango Strangle",
-     "whispertrades-50-strategies.md #16", "iv", "short_strangle",
-     {"DIRECTION": "both", "SHORT_PUT_DELTA": 0.15, "SHORT_CALL_DELTA": 0.15,
-      "STRANGLE_LONG_VALUE": 25.0, "VOL_MOVE_PCT": 5.0,
-      "PROFIT_TARGET_PCT": 0.50, "STOP_LOSS_PCT": 2.0, "MAX_DAILY_TRADES": 1}),
-
-    ("call_debit_ma_crossover", "0DTE MA-Crossover Call Debit Spread",
-     "whispertrades-50-strategies.md #21", "trend", "call_debit_spread",
-     {"DIRECTION": "call", "SHORT_CALL_DELTA": 0.30, "SPREAD_WIDTH": 5.0,
-      "EMA_ENABLED": True, "EMA_LENGTH": 21, "EMA_PRICE_MODE": "EMA_CROSS_UP",
-      "PROFIT_TARGET_PCT": 1.0, "STOP_LOSS_PCT": 0.5, "MAX_DAILY_TRADES": 1}),
-
-    ("put_debit_ma_crossover", "0DTE MA-Crossover Put Debit Spread",
-     "whispertrades-50-strategies.md #22", "trend", "put_debit_spread",
-     {"DIRECTION": "put", "SHORT_PUT_DELTA": 0.30, "SPREAD_WIDTH": 5.0,
-      "EMA_ENABLED": True, "EMA_LENGTH": 21, "EMA_PRICE_MODE": "EMA_CROSS_DOWN",
-      "PROFIT_TARGET_PCT": 1.0, "STOP_LOSS_PCT": 0.5, "MAX_DAILY_TRADES": 1}),
-
-    ("orb_up_call_debit", "0DTE ORB-Up Call Debit Spread",
-     "whispertrades-50-strategies.md #23", "orb", "call_debit_spread",
-     {"DIRECTION": "call", "SHORT_CALL_DELTA": 0.50, "SPREAD_WIDTH": 5.0,
-      "ORB_RANGE_END": "09:45", "ORB_DIRECTION": "UP",
-      "MOVE_FROM_TODAY_HIGH": 0.3, "PROFIT_TARGET_PCT": 0.5,
-      "STOP_LOSS_PCT": 0.5, "MAX_DAILY_TRADES": 1}),
-
-    ("orb_down_put_debit", "0DTE ORB-Down Put Debit Spread",
-     "whispertrades-50-strategies.md #24", "orb", "put_debit_spread",
-     {"DIRECTION": "put", "SHORT_PUT_DELTA": 0.50, "SPREAD_WIDTH": 5.0,
-      "ORB_RANGE_END": "09:45", "ORB_DIRECTION": "DOWN",
-      "MOVE_FROM_TODAY_LOW": 0.3, "PROFIT_TARGET_PCT": 0.5,
-      "STOP_LOSS_PCT": 0.5, "MAX_DAILY_TRADES": 1}),
-
-    ("orb_fade_credit_spread", "0DTE ORB Fade Credit Spread",
-     "whispertrades-strategies-and-improvements.md C2", "orb_fade", "ccs",
-     {"DIRECTION": "call", "SHORT_CALL_DELTA": 0.30, "SPREAD_WIDTH": 5.0,
-      "ORB_RANGE_END": "10:30", "ORB_FADE_PCT": 0.3, "ORB_FADE_BEFORE": "11:00",
-      "PROFIT_TARGET_PCT": 0.50, "STOP_LOSS_PCT": 1.5, "MAX_DAILY_TRADES": 1}),
-
-    ("long_straddle_pre_event", "0DTE Long Straddle Before Catalyst",
-     "whispertrades-50-strategies.md #26", "time", "long_straddle",
-     {"DIRECTION": "both", "ENTRY_TIME_START": "09:35", "ENTRY_TIME_END": "11:00",
-      "PROFIT_TARGET_PCT": 1.0, "STOP_LOSS_PCT": 0.5, "MAX_DAILY_TRADES": 1}),
-
-    ("price_vs_ma_trend_debit", "0DTE Price-vs-MA Trend Debit Spread",
-     "whispertrades-50-strategies.md #28", "trend", "call_debit_spread",
-     {"DIRECTION": "call", "SHORT_CALL_DELTA": 0.40, "SPREAD_WIDTH": 5.0,
-      "SMA_ENABLED": True, "SMA_LENGTH": 20, "SMA_PRICE_MODE": "PRICE_ABOVE_SMA",
-      "PROFIT_TARGET_PCT": 0.80, "STOP_LOSS_PCT": 0.4, "MAX_DAILY_TRADES": 1}),
-
-    ("index_premium_ladder", "0DTE Index Premium Ladder (PCS)",
-     "whispertrades-50-strategies.md #37", "time", "pcs",
-     {"DIRECTION": "put", "SHORT_PUT_DELTA": 0.10, "SPREAD_WIDTH": 5.0,
-      "ENTRY_TIME_START": "09:45", "ENTRY_TIME_END": "11:00",
-      "TIME_STOP_MINUTES": 45, "PROFIT_TARGET_PCT": 0.50,
-      "STOP_LOSS_PCT": 2.5, "MAX_DAILY_TRADES": 1}),
-
-    ("gex_regime_iron_fly", "0DTE GEX-Regime Iron Fly",
-     "whispertrades-50-strategies.md #50", "gex", "short_butterfly",
-     {"DIRECTION": "both", "WING_WIDTH": 5.0, "GEX_ENABLED": True, "GEX_MIN": 0.0,
-      "GEX_FROM_CALL_WALL_PCT": 1.0, "GEX_FROM_PUT_WALL_PCT": 1.0,
-      "PROFIT_TARGET_PCT": 0.50, "STOP_LOSS_PCT": 2.0, "MAX_DAILY_TRADES": 1}),
-
-    ("orb_iron_condor", "0DTE ORB-Filtered Iron Condor",
-     "whispertrades-50-strategies.md #41", "orb", "ic",
-     {"DIRECTION": "both", "SHORT_PUT_DELTA": 0.15, "SHORT_CALL_DELTA": 0.15,
-      "WING_WIDTH": 5.0, "ORB_RANGE_END": "10:00", "ORB_DIRECTION": "BOTH",
-      "ORB_PADDING_PCT": 0.4, "ORB_CONFIRMATION_CANDLES": 1,
-      "PROFIT_TARGET_PCT": 0.40, "STOP_LOSS_PCT": 2.0, "MAX_DAILY_TRADES": 1}),
-
-    ("iv_regime_switcher", "0DTE IV-Regime Switcher (CCS)",
-     "whispertrades-50-strategies.md #42", "iv", "ccs",
-     {"DIRECTION": "call", "SHORT_CALL_DELTA": 0.20, "SPREAD_WIDTH": 5.0,
-      "IV_RANK_MIN": 50.0, "PROFIT_TARGET_PCT": 0.50,
-      "STOP_LOSS_PCT": 1.5, "MAX_DAILY_TRADES": 1}),
-
-    ("delta_targeted_ic", "0DTE Delta-Targeted Iron Condor",
-     "whispertrades-strategies-and-improvements.md A", "time", "ic",
-     {"DIRECTION": "both", "SHORT_PUT_DELTA": 0.15, "SHORT_CALL_DELTA": 0.15,
-      "WING_WIDTH": 5.0, "VIX_MIN": 12.0, "VIX_MAX": 25.0,
-      "ENTRY_TIME_START": "09:45", "ENTRY_TIME_END": "11:00",
-      "PROFIT_TARGET_PCT": 0.50, "STOP_LOSS_PCT": 3.0, "MAX_DAILY_TRADES": 1}),
-
-    ("wt_orb_pcs_35d", "0DTE ORB 35-Delta Put Credit Spread",
-     "whispertrades_library_scored.md #16", "orb", "pcs",
-     {"DIRECTION": "put", "SHORT_PUT_DELTA": 0.35, "SPREAD_WIDTH": 3.0,
-      "ENTRY_TIME_START": "11:00", "ENTRY_TIME_END": "11:05",
-      "ORB_PADDING_PCT": 0.01, "ORB_CONFIRMATION_CANDLES": 1,
-      "PROFIT_TARGET_PCT": 0.25, "STOP_LOSS_PCT": 1.5, "MAX_DAILY_TRADES": 1}),
-
-    ("wt_narrow_ic_135", "0DTE Narrow 1:35 PM Iron Condor",
-     "whispertrades_library_scored.md #30", "time", "ic",
-     {"DIRECTION": "both", "SHORT_PUT_DELTA": 0.18, "SHORT_CALL_DELTA": 0.18,
-      "WING_WIDTH": 5.0, "ENTRY_TIME_START": "13:35", "ENTRY_TIME_END": "13:40",
-      "PROFIT_TARGET_PCT": 0.50, "STOP_LOSS_PCT": 2.0, "MAX_DAILY_TRADES": 1}),
-
-    ("wt_ic_trail_1203", "0DTE Iron Condor Trail 12:03 PM",
-     "samples/multi_strategy_sweep.json", "time", "ic",
-     {"DIRECTION": "both", "SHORT_CALL_DELTA": 0.12, "SHORT_PUT_DELTA": 0.12,
-      "WING_WIDTH": 4.0, "VIX_MIN": 14.0, "VIX_MAX": 35.0,
-      "ENTRY_TIME_START": "12:03", "ENTRY_TIME_END": "12:08",
-      "USE_TRAILING_STOP": True, "ARM_PCT": 0.55, "TRAIL_PCT": 0.55,
-      "MAX_DAILY_TRADES": 1}),
-]
-
-NON_WT_PREFIXES = ("ORB", "GEX", "BETA")
+# ---------------------------------------------------------------------------
+# Sample files: documented subsets of the canonical set
+# ---------------------------------------------------------------------------
 
 
-def _export(entry_id: str, name: str, source: str, signal_type: str, structure: str, params: dict) -> dict:
-    """Attach the chosen option structure so the generator emits the right legs."""
-    merged = {"STRUCTURE": structure}
-    merged.update(params)
-    params = merged
-
-    wrapped = {}
-    for key, value in params.items():
-        scope = "NON_WHISPERTRADES" if (key.startswith(NON_WT_PREFIXES) or key == "STRUCTURE") else "WHISPERTRADES"
-        wrapped[key] = {"value": value, "type": "auto", "scope": scope, "sweep": {"enabled": False}}
-    return {
-        "id": entry_id,
-        "name": name,
-        "description": f"{source} - adapted to 0DTE SPX options.",
-        "signal_type": signal_type,
-        "platform_entry_window": {"start": "09:31", "end": "15:59"},
-        "parameters": wrapped,
-    }
+def rng(lo: float, hi: float, step: float) -> dict[str, Any]:
+    return {"min": lo, "max": hi, "step": step}
 
 
-def main() -> None:
-    payload = {
-        "schema_version": "1.1",
-        "generated_by": "scripts/build_sample_strategies.py",
-        "universe": "0DTE SPX options only",
-        "strategies": [_export(*item) for item in LIBRARY],
-    }
-    OUT.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    print(f"wrote {len(payload['strategies'])} strategies -> {OUT}")
+def vals(*values: Any) -> dict[str, Any]:
+    return {"values": list(values)}
+
+
+@dataclass(frozen=True)
+class SampleFile:
+    filename: str
+    prefix: str
+    label: str
+    description: str
+    entries: tuple[tuple[str, dict[str, dict[str, Any]]], ...]
+
+
+SAMPLE_FILES: tuple[SampleFile, ...] = (
+    SampleFile(
+        "orb_vix_pcs_single.json", "sample_", "sample",
+        "The specification's starter strategy (SPX_Backtester/backtester_prompt.md) with its "
+        "parameter sweeps. SHORT_PUT_DELTA is narrowed to 0.20-0.35 so every point is a valid "
+        "definition (the specification's 0.15 short would sit on the 0.15-delta long wing, which "
+        "validation rejects). At PROFIT_TARGET_PCT 50 the target fills by the time the 50% "
+        "trailing arm is reached, so that point runs without the trail (validation reports it).",
+        (
+            ("orb_vix_pcs_v1", {
+                "VIX_MIN": rng(10.0, 16.0, 2.0),
+                "VIX_MAX": rng(18.0, 26.0, 2.0),
+                "SHORT_PUT_DELTA": rng(0.20, 0.35, 0.05),
+                "PROFIT_TARGET_PCT": vals(50.0, 75.0, 100.0),
+                "STOP_LOSS_PCT": rng(100.0, 250.0, 50.0),
+            }),
+        ),
+    ),
+    SampleFile(
+        "multi_strategy_sweep.json", "sweep_", "sweep sample",
+        "13 canonical WhisperTrades-derived strategies with parameter sweeps in contract units "
+        "(deltas as fractions, percents as whole percents). A swept short delta stays inside the "
+        "strategy's SHORT_PUT_DELTA_MIN/MAX bounds (pcs_10_40_mf_am 0.05-0.11, "
+        "whisper_monday_60t40_pcs 0.05-0.12), which must contain it.",
+        (
+            ("pcs_10_40_mf_am", {"SHORT_PUT_DELTA": rng(0.06, 0.10, 0.02),
+                                 "STOP_LOSS_PCT": rng(250.0, 350.0, 50.0)}),
+            ("whisper_orb_pcs_35d_1100", {"SHORT_PUT_DELTA": rng(0.25, 0.45, 0.05),
+                                          "STOP_LOSS_PCT": rng(100.0, 200.0, 50.0)}),
+            ("whisper_time_30pm_10d55_pcs", {"SHORT_PUT_DELTA": rng(0.08, 0.14, 0.02),
+                                             "SPREAD_WIDTH_PCT": rng(1.5, 3.0, 0.5)}),
+            ("orb_vix_pcs_sweep", {"VIX_MIN": rng(10.0, 15.0, 5.0),
+                                   "VIX_MAX": rng(20.0, 35.0, 5.0),
+                                   "SHORT_PUT_DELTA": rng(0.15, 0.30, 0.05),
+                                   "PROFIT_TARGET_PCT": rng(20.0, 40.0, 5.0),
+                                   "STOP_LOSS_PCT": rng(150.0, 250.0, 50.0)}),
+            ("pcs_25_55_1200", {"SHORT_PUT_DELTA": rng(0.20, 0.30, 0.05),
+                                "STOP_LOSS_PCT": rng(50.0, 100.0, 25.0)}),
+            ("whisper_monday_60t40_pcs", {"SHORT_PUT_DELTA": rng(0.06, 0.12, 0.02),
+                                          "STOP_LOSS_PCT": rng(250.0, 350.0, 50.0)}),
+            ("whisper_orb_pcs_35d_no_trail", {"SHORT_PUT_DELTA": rng(0.25, 0.45, 0.05),
+                                              "STOP_LOSS_PCT": rng(100.0, 200.0, 50.0)}),
+            ("whisper_iron_condor_narrow_135pm", {"SHORT_PUT_DELTA": rng(0.40, 0.50, 0.05),
+                                                  "SHORT_CALL_DELTA": rng(0.35, 0.50, 0.05),
+                                                  "VIX_MAX": rng(15.0, 30.0, 3.0)}),
+            ("whisper_pcs_1540_vix_gate", {"SHORT_PUT_DELTA": rng(0.10, 0.20, 0.05),
+                                           "STOP_LOSS_PCT": rng(200.0, 400.0, 100.0)}),
+            ("whisper_benchmark_1100_pcs", {"SHORT_PUT_DELTA": rng(0.15, 0.24, 0.03)}),
+            ("pcs_vix_filtered_0dte", {"VIX_MIN": rng(10.0, 15.0, 5.0),
+                                       "VIX_MAX": rng(20.0, 30.0, 5.0),
+                                       "SHORT_PUT_DELTA": rng(0.10, 0.30, 0.05),
+                                       "PROFIT_TARGET_PCT": rng(10.0, 50.0, 10.0),
+                                       "STOP_LOSS_PCT": rng(50.0, 200.0, 50.0)}),
+            ("ccs_vix_iv_dual_filter", {"VIX_MAX": rng(13.0, 25.0, 4.0),
+                                        "SHORT_CALL_DELTA": rng(0.10, 0.30, 0.05),
+                                        "PROFIT_TARGET_PCT": rng(10.0, 60.0, 10.0),
+                                        "TRAIL_PCT": rng(10.0, 50.0, 10.0)}),
+            ("lib_dadley_flytrap", {"TRAIL_PCT": rng(40.0, 65.0, 5.0),
+                                    "SPREAD_WIDTH_PCT": rng(1.0, 3.0, 0.5)}),
+        ),
+    ),
+    SampleFile(
+        "strategies_library.json", "library_", "library sample",
+        "The doc-constructed subset of the canonical set: strategies built from the mechanical, "
+        "50-strategies and improvements docs, plus the community bots that replaced the old "
+        "wt_* rows. Daily-SMA, IV-rank and EMA-crossover strategies embed bundled market data "
+        "(private backtesting only); multi-day, GEX and beta "
+        "strategies are excluded from the canonical set (see its 'excluded' list).",
+        tuple((sid, {}) for sid in (
+            "pcs_vix_filtered_0dte", "orb_short_call_0dte", "ccs_vix_iv_dual_filter",
+            "sequential_theta_harvest", "short_strangle_0dte", "orb_up_call_debit",
+            "orb_down_put_debit", "orb_fade_credit_spread", "orb_iron_condor",
+            "delta_targeted_ic", "zero_dte_iron_condor_intraday", "whisper_orb_pcs_35d_no_trail",
+            "whisper_iron_condor_narrow_135pm", "lib_dadley_flytrap", "pcs_price_vs_sma_pullback",
+            "ccs_iv_rank_breakout", "mech_ema_crossover_straddle", "zero_dte_breakeven_ic",
+        )),
+    ),
+)
+
+
+def load_canonical(path: Path = CANONICAL) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def dumps(payload: Any) -> str:
+    """Serialise exactly as the repo files are stored (ASCII, LF, 2-space indent)."""
+    return json.dumps(payload, indent=2, ensure_ascii=True) + "\n"
+
+
+def build_samples(canonical: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Return ``{filename: payload}`` for every sample file."""
+    by_id = {s["strategy_id"]: s for s in canonical.get("strategies", [])}
+    out: dict[str, dict[str, Any]] = {}
+    for spec in SAMPLE_FILES:
+        entries = []
+        for sid, sweeps in spec.entries:
+            if sid not in by_id:
+                raise KeyError(f"{spec.filename}: '{sid}' is not a canonical strategy")
+            canon = by_id[sid]
+            unknown = sorted(set(sweeps) - set(canon["parameters"]))
+            if unknown:
+                raise KeyError(f"{spec.filename}: sweeps {unknown} are not parameters of '{sid}'")
+            params: dict[str, Any] = {}
+            for name, value in canon["parameters"].items():
+                wrapped: dict[str, Any] = {"value": value}
+                if name in sweeps:
+                    wrapped["sweep"] = {"enabled": True, **sweeps[name]}
+                params[name] = wrapped
+            entry = {
+                "strategy_id": spec.prefix + sid,
+                "derived_from": sid,
+                "name": f"{canon['name']} [{spec.label}]",
+                "signal_type": canon["signal_type"],
+                "source": canon["source"],
+                "parameters": params,
+            }
+            for key in ("unsupported", "notes"):
+                if key in canon:
+                    entry[key] = canon[key]
+            entries.append(entry)
+        out[spec.filename] = {
+            "schema_version": canonical.get("schema_version", "2.0"),
+            "generated_by": "scripts/build_sample_strategies.py",
+            "derived_from": "strategies_import.json",
+            "description": spec.description,
+            "strategies": entries,
+        }
+    return out
+
+
+def write_samples() -> None:
+    canonical = load_canonical()
+    for filename, payload in build_samples(canonical).items():
+        path = SAMPLES_DIR / filename
+        path.write_bytes(dumps(payload).encode("ascii"))
+        print(f"wrote {len(payload['strategies'])} strategies -> {path.relative_to(ROOT)}")
+
+
+# ---------------------------------------------------------------------------
+# --check: the unit suite's strategy checks
+# ---------------------------------------------------------------------------
+
+
+def _test_module(name: str):
+    """A module of ``tests/`` (its checks are plain functions; importing runs no test)."""
+    tests = str(ROOT / "tests")
+    if tests not in sys.path:
+        sys.path.insert(0, tests)
+    return __import__(name)
+
+
+_SCRATCH_ENV = ("USE_MOCK", "DATABASE_PATH", "SECRET_KEY_FILE")
+
+
+@contextlib.contextmanager
+def scratch_storage(parent: "str | Path | None" = None):
+    """Mock mode and a throw-away database / key file for the duration of the block.
+
+    Set before any backend module reads its settings. On exit the database
+    singleton (if one was opened) is closed and dropped, the settings
+    singleton is dropped, the environment is restored, and the directory is
+    removed.
+    """
+    saved = {name: os.environ.get(name) for name in _SCRATCH_ENV}
+    with tempfile.TemporaryDirectory(prefix="build_sample_strategies_", dir=parent,
+                                     ignore_cleanup_errors=True) as name:
+        scratch = Path(name)
+        os.environ.update(USE_MOCK="true", DATABASE_PATH=str(scratch / "check.db"),
+                          SECRET_KEY_FILE=str(scratch / "secret.key"))
+        try:
+            yield scratch
+        finally:
+            database = sys.modules.get("backend.database")
+            if database is not None and getattr(database, "_db", None) is not None:
+                database._db.close()
+                database._db = None
+            config = sys.modules.get("backend.config")
+            if config is not None:
+                config._settings = None
+            for env_name, value in saved.items():
+                if value is None:
+                    os.environ.pop(env_name, None)
+                else:
+                    os.environ[env_name] = value
+
+
+def run_check(behaviour: bool = True, scratch_parent: "str | Path | None" = None) -> tuple[list[str], list[str]]:
+    """``(errors, info)`` of the source checks and, with ``behaviour``, the harness run."""
+    with scratch_storage(scratch_parent):
+        return _run_check(behaviour)
+
+
+def _run_check(behaviour: bool) -> tuple[list[str], list[str]]:
+    report = _test_module("test_strategy_sources").source_report()
+    errors, info = list(report.errors), list(report.info)
+    if behaviour:
+        strategy_set = _test_module("test_strategy_set")
+        definitions = strategy_set.unique_definitions()
+        for entry in definitions.values():
+            result = strategy_set.check_strategy(entry.strategy_id, entry.signal_type,
+                                                 strategy_set.plain_parameters(entry))
+            errors += [f"{entry.where}: {problem}" for problem in result.problems]
+            info += [f"{entry.where}: exit {reason} not reachable: {why}"
+                     for reason, why in result.not_reached.items()]
+        swept = strategy_set.swept_entries()
+        for entry in swept:
+            errors += strategy_set.sweep_problems(entry)
+        info.append(f"harness run: {len(definitions)} distinct definitions; sweep combinations of "
+                    f"{len(swept)} sample entries checked")
+    return errors, info
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--check", action="store_true", help="check instead of writing")
+    parser.add_argument("--sources-only", action="store_true",
+                        help="with --check: skip the harness run (sources, form and samples only)")
+    args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
+    if not args.check:
+        write_samples()
+        return 0
+    errors, info = run_check(behaviour=not args.sources_only)
+    for line in info:
+        print("info:", line)
+    for line in errors:
+        print("ERROR:", line)
+    print(f"{len(errors)} error(s)")
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

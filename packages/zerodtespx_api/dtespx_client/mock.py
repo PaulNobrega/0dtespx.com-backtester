@@ -1,18 +1,22 @@
-"""Mock client for testing without network access."""
+"""Mock client for testing without network access.
+
+Every result it returns is synthetic. The backend tags runs made with this
+client ``data_source="mock"`` so they can never be mistaken for platform data.
+"""
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
-import random
 import json
-import time
+import random
+import re
+from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Optional
 
+from .client import parse_preview_payload
 from .models import (
     HealthResponse,
-    PreviewRequest,
     PreviewResponse,
     PreviewResults,
     UserResponse,
@@ -20,8 +24,47 @@ from .models import (
 )
 
 
+#: Generated-code header lines that change on every generation (timestamps).
+_VOLATILE_LINE = re.compile(r"^\s*#\s*Generated\s*:.*$", re.IGNORECASE | re.MULTILINE)
+
+
+def _stable_source(source: Optional[str]) -> Optional[str]:
+    """The source without its volatile timestamp line, so the same strategy
+    always gets the same synthetic result."""
+    if source is None:
+        return None
+    return _VOLATILE_LINE.sub("", source.replace("\r\n", "\n"))
+
+
+#: Python statements Starlark has no syntax for (fallback check without a parser).
+_PYTHON_ONLY = (
+    (re.compile(r"^\s*(import\s|from\s+\S+\s+import\s)", re.MULTILINE), "Starlark does not support imports"),
+    (re.compile(r"^\s*class\s", re.MULTILINE), "Starlark does not support classes"),
+    (re.compile(r"^\s*(try\s*:|except\b)", re.MULTILINE), "Starlark does not support try/except"),
+)
+
+
+def _starlark_syntax_errors(source: str) -> list[str]:
+    """Syntax problems of ``source`` as standard Starlark (empty when it parses)."""
+    try:
+        import starlark as _starlark  # starlark-pyo3
+    except ImportError:
+        return [message for pattern, message in _PYTHON_ONLY if pattern.search(source)]
+    try:
+        _starlark.parse("strategy.star", source, _starlark.Dialect.standard())
+    except _starlark.StarlarkError as exc:
+        text = str(exc).strip()
+        return [text[len("error: "):] if text.startswith("error: ") else text]
+    return []
+
+
 class MockDteSpxClient:
-    """Mock client that simulates API responses for testing."""
+    """Mock client that simulates API responses for testing.
+
+    Results are a deterministic function of the submitted source (ignoring the
+    generator's ``# Generated:`` timestamp line), so the same parameters give
+    the same synthetic metrics and different parameters give different ones.
+    """
 
     def __init__(self, *, simulate_failures: bool = False, fail_rate: float = 0.1):
         self.simulate_failures = simulate_failures
@@ -58,23 +101,33 @@ class MockDteSpxClient:
         )
 
     async def validate_strategy(self, source: str) -> ValidationResult:
-        """Return mock validation result."""
+        """Offline syntax check of a strategy (never a platform validation).
+
+        The source is parsed as standard Starlark with ``starlark-pyo3`` when
+        it is installed, so a syntax error is reported with its line and
+        column like the platform's ``invalid_source`` message. Without the
+        parser only Python-only statements (import, class, try/except) are
+        caught. Platform-specific checks (the ``ctx`` API, the 24 KB limit
+        ...) are not simulated. ``mock=True`` marks the answer.
+        """
         await self._maybe_fail()
-        
-        # Simple validation: check for common errors
-        errors = []
-        if "import " in source:
-            errors.append("Starlark does not support imports")
-        if "class " in source:
-            errors.append("Starlark does not support classes")
-        if "try:" in source or "except" in source:
-            errors.append("Starlark does not support try/except")
-        
+        errors = _starlark_syntax_errors(source or "")
         return ValidationResult(
-            valid=len(errors) == 0,
+            valid=not errors,
+            error="invalid_source" if errors else None,
+            message=errors[0] if errors else None,
             errors=errors,
             warnings=[],
+            mock=True,
         )
+
+    #: Synthetic backtests cover this many business-day sessions from MOCK_START.
+    MOCK_SESSIONS = 60
+    MOCK_START = date(2024, 1, 2)
+    MOCK_STARTING_CAPITAL = Decimal("100000")
+    #: Window label and slippage setting as the live snapshot reports them.
+    MOCK_WINDOW_LABEL = "all trading sessions"
+    MOCK_SLIPPAGE_SETTING = "0.05"
 
     async def preview_strategy(
         self,
@@ -83,79 +136,107 @@ class MockDteSpxClient:
         config: Optional[dict] = None,
         abandon_hash: Optional[str] = None,
     ) -> PreviewResponse:
-        """Return mock preview response."""
+        """Queue a synthetic backtest whose results are a function of the source."""
         await self._maybe_fail()
-        
-        # Generate deterministic hash
-        content = json.dumps({"source": source, "config": config}, sort_keys=True)
+
+        content = json.dumps({"source": _stable_source(source), "config": config}, sort_keys=True)
         source_hash = hashlib.sha256(content.encode()).hexdigest()[:16]
-        
+
         response = PreviewResponse(
             source_hash=source_hash,
             status="processing",
             position_count=0,
         )
         self._previews[source_hash] = response
-        
-        # Simulate async processing
-        asyncio.create_task(self._simulate_preview_processing(source_hash))
-        
+        self._results[source_hash] = self.synthetic_snapshot(content, source_hash)
         return response
 
-    async def _simulate_preview_processing(self, source_hash: str) -> None:
-        """Simulate preview processing completion."""
-        await asyncio.sleep(0.1)  # Simulate work
-        
-        # Generate mock results
-        self._results[source_hash] = {
-            "status": "completed",
-            "metrics": {
-                "total_pnl": "1234.56",
-                "win_rate": "0.65",
-                "sharpe_ratio": "1.23",
-                "max_drawdown": "-456.78",
-                "trade_count": 42,
-                "avg_trade_pnl": "29.40",
-                "profit_factor": "1.85",
-            },
-            "daily_pnls": [
-                {"date": "2024-01-02", "pnl": "45.67"},
-                {"date": "2024-01-03", "pnl": "-23.45"},
-                {"date": "2024-01-04", "pnl": "67.89"},
-            ],
-            "trades": [
-                {
-                    "entry_time": "09:35:00",
-                    "exit_time": "10:15:00",
-                    "pnl": "34.56",
-                    "direction": "long",
-                },
-                {
-                    "entry_time": "11:20:00",
-                    "exit_time": "12:05:00",
-                    "pnl": "-12.34",
-                    "direction": "short",
-                },
-            ],
+    @classmethod
+    def synthetic_snapshot(cls, content: str, source_hash: str) -> dict:
+        """A platform-shaped results payload, deterministic in ``content``.
+
+        Different sources produce different (but repeatable) P&L paths, so
+        optimizers can be exercised offline. The payload carries the key set seen
+        on the live platform (ending_nlv, total_return, win_rate, fees,
+        n_trading_days) and day rows with net/gross P&L, fills and NLV, plus
+        the live snapshot's window fields: ``date_from`` / ``date_to``,
+        ``window_from`` / ``window_to`` (the first / last synthetic session),
+        ``window_label`` ("all trading sessions"), ``session_dates``,
+        ``update_allowed`` and ``slippage_setting`` ("0.05").
+        Everything here is SYNTHETIC; runs produced from it are tagged ``mock``.
+        """
+        seed = int(hashlib.sha256(content.encode("utf-8")).hexdigest()[:16], 16)
+        rng = random.Random(seed)
+        edge = rng.uniform(-25.0, 35.0)
+        spread = rng.uniform(30.0, 150.0)
+        fill_rate = rng.uniform(0.35, 0.95)
+        fee_per_fill = Decimal("1.60")
+
+        capital = cls.MOCK_STARTING_CAPITAL
+        nlv = capital
+        days = []
+        wins = losses = 0
+        fees_total = Decimal("0")
+        day = cls.MOCK_START
+        while len(days) < cls.MOCK_SESSIONS:
+            if day.weekday() < 5:
+                if rng.random() < fill_rate:
+                    fills = 2
+                    fees = fee_per_fill * fills
+                    net = Decimal(str(round(rng.gauss(edge, spread), 2)))
+                    gross = net + fees
+                    wins += net > 0
+                    losses += net < 0
+                else:
+                    fills, fees, net, gross = 0, Decimal("0"), Decimal("0"), Decimal("0")
+                fees_total += fees
+                nlv += net
+                days.append({
+                    "date": day.isoformat(),
+                    "net_pnl": str(net),
+                    "gross_pnl": str(gross),
+                    "fees": str(fees),
+                    "num_filled": fills,
+                    "num_orders": fills,
+                    "nlv": str(nlv),
+                })
+            day += timedelta(days=1)
+
+        decided = wins + losses
+        metrics = {
+            "ending_nlv": str(nlv),
+            "total_return": str((nlv - capital) / capital),
+            "win_rate": str(Decimal(wins) / Decimal(decided)) if decided else "0",
+            "fees": str(fees_total),
+            "n_trading_days": len(days),
+        }
+        session_dates = [d["date"] for d in days]
+        return {
+            "snapshot": {
+                "source_hash": source_hash,
+                "exec_status": "idle",
+                "date_from": session_dates[0],
+                "date_to": session_dates[-1],
+                "window_from": session_dates[0],
+                "window_to": session_dates[-1],
+                "window_label": cls.MOCK_WINDOW_LABEL,
+                "covered_days": len(days),
+                "total_sessions": len(days),
+                "session_dates": session_dates,
+                "new_sessions_available": 0,
+                "update_allowed": False,
+                "slippage_setting": cls.MOCK_SLIPPAGE_SETTING,
+                "results": {"metrics": metrics, "days": days},
+            }
         }
 
     async def preview_results(self, source_hash: str) -> PreviewResults:
-        """Return mock preview results."""
+        """Return mock preview results (parsed exactly like the live client)."""
         await self._maybe_fail()
-        
-        await asyncio.sleep(0.05)  # Simulate processing time
-        
+
         if source_hash not in self._results:
-            # Not ready yet
-            return PreviewResults(
-                status="processing",
-                metrics={},
-                daily_pnls=[],
-                trades=[],
-            )
-        
-        data = self._results[source_hash]
-        return PreviewResults(**data)
+            return PreviewResults(source_hash=source_hash, status="processing")
+        return parse_preview_payload(self._results[source_hash], source_hash)
 
     async def abandon_preview(self, source_hash: str) -> None:
         """Abandon a preview."""

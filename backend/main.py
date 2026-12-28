@@ -19,7 +19,7 @@ from typing import Any, Literal, Optional
 from fastapi import Body, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
@@ -474,15 +474,21 @@ app = FastAPI(
 # CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:*", "http://127.0.0.1:*"],
+    allow_origins=settings.allowed_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Static files
+#: Mount prefix (BASE_PATH): "" serves at the origin root, "/backtester" under a prefix.
+_BASE_PATH = settings.base_path
+app.root_path = _BASE_PATH
+
+# Static files: published under the prefix, and at the bare path as well so an
+# already-cached page keeps loading during a rollout.
 frontend_path = Path(__file__).parent.parent / "frontend"
-app.mount("/static", StaticFiles(directory=str(frontend_path)), name="static")
+app.mount(f"{_BASE_PATH}/static", StaticFiles(directory=str(frontend_path)), name="static")
+app.mount("/static", StaticFiles(directory=str(frontend_path)), name="static_bare")
 
 
 # ============================================================================
@@ -540,8 +546,19 @@ optimizer_manager.add_listener(_broadcast_sweep_event)
 
 @app.get("/")
 async def root():
-    """Serve frontend index.html."""
-    return FileResponse(str(frontend_path / "index.html"))
+    """Serve index.html at the origin root."""
+    return _index_response()
+
+
+def _index_html() -> str:
+    """The raw ``frontend/index.html`` (its ``{{ base_href }}`` marker intact)."""
+    return (frontend_path / "index.html").read_text(encoding="utf-8")
+
+
+def _index_response() -> Response:
+    """The document root response, with the page's <base> already resolved."""
+    html = _index_html().replace("{{ base_href }}", settings.base_or_root)
+    return HTMLResponse(html)
 
 
 # ============================================================================
@@ -2080,6 +2097,7 @@ async def import_runs(payload: Any = Body(...)):
 
 
 @app.websocket("/ws")
+@app.websocket(f"{_BASE_PATH}/ws")
 async def websocket_endpoint(websocket: WebSocket):
     """Push channel for sweep events.
 
@@ -2104,6 +2122,27 @@ async def websocket_endpoint(websocket: WebSocket):
 
 
 # ============================================================================
+# Prefixed document root
+# ============================================================================
+
+
+if _BASE_PATH:
+    from fastapi.responses import RedirectResponse
+
+    @app.get(_BASE_PATH)
+    async def prefixed_root_redirect():
+        """``/backtester`` -> ``/backtester/``: the assets are published under the slash form."""
+        return RedirectResponse(f"{_BASE_PATH}/", status_code=307)
+
+    #: Registered last, after every API route: a ``/{base_path}/`` route placed
+    #: before them would match ``/backtester/api/…`` and shadow the API.
+    @app.get(f"{_BASE_PATH}/")
+    async def prefixed_root():
+        """index.html under ``BASE_PATH``, with the page's <base> resolved."""
+        return _index_response()
+
+
+# ============================================================================
 # Main Entry Point
 # ============================================================================
 
@@ -2115,5 +2154,5 @@ if __name__ == "__main__":
         host=settings.host,
         port=settings.port,
         log_level=settings.log_level,
-        reload=True,
+        reload=settings.reload,
     )

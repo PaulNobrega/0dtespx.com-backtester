@@ -6,6 +6,11 @@ from typing import Literal, Optional
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+#: Repository root (the directory holding .env.example / frontend). Used to anchor
+#: the default data paths so starting the server from any other directory does not
+#: silently create a second, empty database.
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+
 
 class Settings(BaseSettings):
     """Application settings loaded from environment and .env file."""
@@ -32,20 +37,40 @@ class Settings(BaseSettings):
 
     # Database
     database_path: Path = Field(
-        default=Path("data/backtester.db"),
-        description="SQLite database file path",
+        default=_REPO_ROOT / "data" / "backtester.db",
+        description="SQLite database file path (default: <repo>/data/backtester.db)",
     )
 
     # Credentials
     secret_key_file: Path = Field(
-        default=Path("data/.secret.key"),
-        description="Path to Fernet encryption key file",
+        default=_REPO_ROOT / "data" / ".secret.key",
+        description="Path to Fernet encryption key file (default: <repo>/data/.secret.key)",
     )
 
     # Server
     host: str = Field(default="127.0.0.1", description="Server bind host")
     port: int = Field(default=8000, ge=1, le=65535, description="Server port")
     log_level: Literal["debug", "info", "warning", "error"] = Field(default="info")
+    #: Directory the app is served under ("" = the origin root), e.g. "/backtester".
+    #: Assets, the document root and the WebSocket are published under it, so the
+    #: same build serves at "/" and behind a prefix and the proxy only forwards.
+    base_path: str = Field(
+        default="",
+        description="Mount prefix (environment: BASE_PATH), e.g. /backtester",
+    )
+    #: Origins allowed by CORS. Kept configurable (env ``ALLOWED_ORIGINS`` as a
+    #: comma-separated list): the UI calls the backend same-origin, but a reverse
+    #: proxy or a second frontend may serve it cross-origin.
+    allowed_origins: str = Field(
+        default="http://localhost:*,http://127.0.0.1:*",
+        description="Comma-separated CORS origins (environment: ALLOWED_ORIGINS)",
+    )
+    #: `python -m backend.main` only: hand uvicorn its file reloader. Off in
+    #: production, where the unit's process manager restarts the server.
+    reload: bool = Field(
+        default=False,
+        description="Enable the uvicorn reloader for `python -m backend.main` (environment: RELOAD)",
+    )
 
     # Sweep defaults
     # One backtest at a time: the platform is a shared queue that may reject
@@ -83,6 +108,49 @@ class Settings(BaseSettings):
         """An empty value (``MARKET_DATA_DIR=``) means the default, not the current directory."""
         return None if isinstance(value, str) and not value.strip() else value
 
+    @field_validator("database_path", "secret_key_file", mode="before")
+    @classmethod
+    def _resolve_relative_path(cls, value):
+        """Anchor a relative path to the repository root, so the cwd does not create a second database."""
+        if isinstance(value, str) and value and not Path(value).is_absolute():
+            return _REPO_ROOT / value
+        return value
+
+    @field_validator("market_data_dir", mode="before")
+    @classmethod
+    def _anchor_relative_market_data_dir(cls, value):
+        """A set-but-relative ``MARKET_DATA_DIR`` is anchored like the database path."""
+        return Settings._resolve_relative_path(value)
+
+    @field_validator("base_path", mode="before")
+    @classmethod
+    def _normalise_base_path(cls, value):
+        """``/`` and a trailing slash mean the origin root: one canonical form, no leading/trailing slash."""
+        text = "/" + str(value or "").strip().strip("/")
+        return "" if text == "/" else text
+
+    @field_validator("allowed_origins", mode="before")
+    @classmethod
+    def _origins_as_text(cls, value):
+        """Comma-separated text, or a list/JSON list, both accepted.
+
+        pydantic-settings attempts a JSON decode for the field, so a JSON list can
+        arrive as a real list before this validator sees it.
+        """
+        if isinstance(value, (list, tuple)):
+            return ",".join(str(origin) for origin in value)
+        return value
+
+    @property
+    def allowed_origins_list(self) -> list[str]:
+        """The CORS origins as a list (``ALLOWED_ORIGINS`` is stored as text)."""
+        return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
+
+    @property
+    def base_or_root(self) -> str:
+        """The prefix with its trailing slash, or ``/`` at the origin root."""
+        return f"{self.base_path}/" if self.base_path else "/"
+
     @property
     def market_data_path(self) -> Path:
         """The runtime market data directory (``MARKET_DATA_DIR``, else ``market_data`` next to the database)."""
@@ -91,7 +159,7 @@ class Settings(BaseSettings):
     @property
     def db_url(self) -> str:
         """SQLite URL for SQLAlchemy-style usage."""
-        return f"sqlite+pysqlite:///{self.database_path}"
+        return f"sqlite+pysqlite:///{Path(self.database_path).as_posix()}"
 
 
 # Singleton instance

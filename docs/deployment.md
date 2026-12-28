@@ -1,10 +1,11 @@
 # Deployment guide — hosting the backtester behind a prefix
 
-Status: **the app is not host-agnostic yet.** It is wired for exactly one place:
-served at the root of its own origin. Mounting it under a path prefix (the
-production arrangement, `https://whisperdriver.com/backtester/`) only worked
-because nginx rewrote the served HTML. This document lists what broke, what is
-currently holding it together, and the small change set that makes any host work.
+Status: **the app is host-agnostic.** It serves its document root, assets,
+WebSocket and API under one prefix taken from `BASE_PATH`, so the same build
+works at `http://127.0.0.1:8000/`, at `https://host/backtester/`, or behind a
+sub-path on any host, with **no HTML rewriting anywhere** — not in nginx, not in
+a CDN. This document records what broke (for context), what the proxy must (and
+must not) do, and how to verify it.
 
 ## What broke (root cause)
 
@@ -28,141 +29,100 @@ Concretely, at the time of the failure:
 | `app.mount("/static", …)` and `@app.get("/")` | `backend/main.py` | correct at root, prefix-ignorant |
 
 So the page looked fine and every request beneath it failed. The fix that went
-out first (`api.js` deriving a base from `document.baseURI`) made the *new* build
-correct. It did **not** simplify hosting, because the HTML and the backend still
-assume root.
+out first (`8cf4c1d`, `api.js` deriving a base from `document.baseURI`) made the
+*new* build correct; the rest of the page stayed proxy-dependent. The commit that
+followed (`3fcfceb`) converted the nginx sample from UTF-16LE to UTF-8. This
+guide describes the completed design, in which the proxy only forwards.
 
-## Current production arrangement (what holds it together now)
+## What the proxy does now (forward only)
 
 `deploy-backtester.nginx.conf` is the file installed at
-`/etc/nginx/sites-available/synthai` on the server. It is, in effect, a
-compensation layer for every absolute path above:
+`/etc/nginx/sites-available/synthai` on the server. It forwards; it never
+rewrites HTML:
 
-- `location /backtester/` → `proxy_pass http://127.0.0.1:8100/;` (strips the prefix)
-- `location /backtester/static/` → proxies to `/static/`, `Cache-Control: no-cache`
-- `location ^~ /api/` and `location ^~ /ws` → bare spellings, for a still-cached old build
-- `location ^~ /backtester/ws` → `rewrite … /ws` + upgrade headers
+- `location = /backtester` → `301 /backtester/` (the app redirects too)
+- `location /backtester/` → `proxy_pass http://127.0.0.1:8100;` with the prefix
+  **intact**, `proxy_redirect off`
+- `location /backtester/static/` → forwards, `Cache-Control: no-cache`
+- `location ^~ /backtester/ws` → forwards with upgrade headers
 - `location = /backtester/favicon.ico` → the build's own favicon
-- **`sub_filter` rewriting four `/static/` spellings in the served HTML**
+- `location ^~ /api/` (bare) → a rollout fallback for a cached old build
 
-That `sub_filter` block is the part to be removed. It patches the served HTML
-for a browser that has loaded the *old* JS; it is the reason the four
-`/static/…` spellings in `index.html` keep working after the `api.js` fix, and it
-is fragile: it rewrites text, so an asset path introduced in a future template
-that does not match one of the four patterns silently breaks, and it cannot fix
-a fetch or a WebSocket built in JS.
+The old `sub_filter` block (which rewrote four `/static/` spellings in the
+served HTML so an old build kept working) is gone: it is fragile (a future asset
+path not matching a pattern breaks silently, and it cannot fix a fetch or a
+WebSocket built in JS). The committed copy was converted from **UTF-16LE**
+(`ff fe` BOM) to plain UTF-8 in `3fcfceb` — nginx would choke on the BOM. Install
+with `sudo cp … && sudo nginx -t && sudo systemctl reload nginx`.
 
-Also note the committed copy of that file was **UTF-16LE** (`ff fe` BOM) — nginx
-would choke on it if installed verbatim from the repo. It is being committed as
-plain UTF-8; install with `sudo cp … && sudo nginx -t && sudo systemctl reload nginx`.
+## How the app owns the prefix
 
-## What needs to change for universal deployment
+One source of truth, `settings.base_path` (env `BASE_PATH`), used by every
+serving point:
 
-One idea: **the app should own its mount prefix; the proxy should only forward.**
-Then the same build works at `http://127.0.0.1:8000`, at
-`https://host/backtester/`, or behind a sub-path on any host, with no HTML
-rewriting anywhere.
-
-### 1. Backend: one source of truth for the prefix
+### 1. Backend
 
 `backend/config.py`
 
-- Add `base_path: str = ""` (normalise a stray `"/"` to `""`; keep no trailing
-  slash). Exposed as env `BASE_PATH`.
-- Add `allowed_origins: list[str]` (comma-separated `ALLOWED_ORIGINS`); the
-  existing CORS list is hardcoded to `http://localhost:*` / `http://127.0.0.1:*`,
-  which is wrong for a public origin. Because `allow_credentials=True`,
-  Starlette returns the *exact* origin, so a named host is required.
+- `base_path: str = ""` (env `BASE_PATH`), normalised to no leading/trailing
+  slash; `/` means the origin root. `base_or_root` is the prefix with its slash.
+- `allowed_origins: str` (env `ALLOWED_ORIGINS`, comma-separated). The default is
+  the localhost development pair; list the deployed origin.
+- `reload: bool` (env `RELOAD`) for `python -m backend.main` only.
+- `DATABASE_PATH` / `SECRET_KEY_FILE` / `MARKET_DATA_DIR` anchor to the
+  repository root when relative, so starting from any directory finds the same
+  database instead of silently creating a second one.
 
 `backend/main.py`
 
-- `_BASE_PATH = settings.base_path`
-- Mount static assets at `{_BASE_PATH}/static` **and** at `/static` (bare, so an
-  already-cached page keeps working during a rollout).
-- `@app.get("/")` and `@app.get(f"{_BASE_PATH}/")` both serve `index.html`.
-- `app.root_path = _BASE_PATH` so generated URLs (docs, redirects) carry the prefix.
-- Register the WebSocket twice: `@app.websocket("/ws")` and
-  `@app.websocket(f"{_BASE_PATH}/ws")`.
-- Do **not** mount a prefixed copy of the API. `proxy_pass … /` already strips
-  the prefix, and duplicating 37 routes invites the two sets to drift.
+- `app.root_path = _BASE_PATH`
+- static assets mounted at `{_BASE_PATH}/static` and, as a rollout fallback,
+  at bare `/static`
+- the WebSocket registered at `/ws` and `{_BASE_PATH}/ws`
+- `frontend/index.html` served through a template that injects
+  `<base href="{{ base_href }}">` into `<head>`, replaced with
+  `settings.base_or_root`; the prefixed document root is registered **after**
+  every API route, so it cannot shadow `/backtester/api/…`
+- `GET {BASE_PATH}` → `307` to `{BASE_PATH}/`
 
-### 2. Frontend: render the `<base>` tag
-
-This is the smallest single change and it fixes all 17 absolute references at
-once, including the ones generated inside JS templates.
-
-Serve `frontend/index.html` through a template that injects, in `<head>`:
-
-```html
-<base href="{{ base_href }}">
-```
-
-with `base_href = f"{settings.base_path}/"` (or `"/"` when unset). The browser
-then resolves every relative reference against the mount directory, and the
-existing `resolveBasePath()` in `api.js` picks the same prefix up via
-`document.querySelector('base[href]')`. The 13 `<script>` and 4 `<link>` tags
-can then be written `/static/…` as they are now — with `<base>` present, that is
-correct; without it, it is the bug.
-
-Caveat to state plainly: `<base>` applies to *relative* URLs only. The
-`fetch`/`WebSocket` calls in `api.js` must keep using the derived `API_BASE`
-(absolute), which they already do. Mixing the two is what makes this work, and
-the reason a `<base>` tag alone is not the whole fix.
-
-### 3. Proxy: forward, never rewrite
-
-`location /backtester/ { proxy_pass http://127.0.0.1:8100/; }` plus
-`location /backtester/ws` with upgrade headers (or let the app serve
-`/backtester/ws` itself). Drop every `sub_filter` line. Keep `no-cache` on
-`/backtester/static` during rollouts only — an edge cache holding an older
-revision of `api.js` is what made the first fix look like it had done nothing.
-
-## The live contract (measured, not assumed)
-
-This is the server's *current* serving contract, which is why the arrangement is
-brittle. Against the app directly on `127.0.0.1:8100`:
-
-```
-/                       -> 200      /api/health            -> 200
-/backtester/            -> 404      /backtester/api/health -> 404
-/static/js/api.js       -> 200
-```
-
-The app serves **only the bare paths**. Nothing prefixed exists, so the public
-`/backtester/…` URLs are entirely the proxy's doing — and the unit's own
-`uvicorn backend.main:app` has no `BASE_PATH`, no `--root-path`, and the `.env`
-sets neither `BASE_PATH` nor `ALLOWED_ORIGINS` (it carries `HOST`/`PORT`/
-`USE_MOCK` only). Replacing that nginx block with a plain pass-through, or
-moving to another host, drops the site.
+The browser then resolves every relative `/static/…` reference against the mount
+directory (`<base>` covers the 17 absolute asset refs, including any generated in
+JS templates), while the `fetch`/`WebSocket` calls in `api.js` keep using the
+derived `API_BASE` (absolute), which `resolveBasePath()` picks up from the same
+`<base>` tag. Mixing the two is deliberate: a `<base>` tag alone cannot fix a JS
+fetch, and an absolute API base alone cannot fix a `<script src>`.
 
 ## Hosting checklist
 
 1. `pip install -r requirements.txt`
 2. `cp .env.example .env`, then set `BASE_PATH=/backtester`,
-   `ALLOWED_ORIGINS=https://whisperdriver.com`, `PORT=8000`, keep `HOST=127.0.0.1`
-3. `python -m backend.main` (or a systemd unit) — no `--root-path` needed,
-   the app publishes it
-4. Proxy passes `/backtester/` **with** `proxy_redirect off;` so the app's own
-   redirects are not rewritten a second time
+   `ALLOWED_ORIGINS=https://whisperdriver.com`, `PORT=8100`, keep `HOST=127.0.0.1`
+3. `uvicorn backend.main:app` under systemd (or `python -m backend.main` with
+   `RELOAD=true` for development — the reloader is off by default)
+4. Install `deploy-backtester.nginx.conf`; it forwards with `proxy_redirect off;`
 5. Verify: `/backtester/` 200, `/backtester/api/health` 200,
    `/backtester/static/js/api.js` 200, `/backtester/ws` 101
 
 ## How to know it is actually fixed
 
-- `curl` the page and confirm it contains `<base href="/backtester/">` and **no**
-  `sub_filter` is needed to make it work.
+- `curl -s https://host/backtester/ | grep -o '<base [^>]*>'` shows
+  `<base href="/backtester/">`, and **no** `sub_filter` is needed to make it work.
 - Load `/backtester/?clean=1` in a browser with the network tab open: **zero**
   requests to the domain root, and the API chip reads reachable.
 - Serve the same build on a second path (e.g. `/bt/`) with only `BASE_PATH`
   changed. If that works, hosting is genuinely decoupled.
 
-## Known non-hosting defects found while investigating (not fixed here)
+## Known non-hosting defects found while investigating (now fixed)
 
-- `backend/main.py`'s `__main__` block runs uvicorn with `reload=True`, which
-  spawns a reloader subprocess. Under a systemd unit that is at best wasteful
-  and at worst a second process fighting over `data/backtester.db`. Production
-  should use `uvicorn backend.main:app` directly.
-- `config.py` resolves `DATABASE_PATH`, `SECRET_KEY_FILE` and `MARKET_DATA_DIR`
-  relative to the **current directory**, not the repo root. Starting the server
-  from any other directory silently creates a fresh empty database. On the
-  server the unit's `WorkingDirectory` masks this.
+- Production used `python -m backend.main`, whose uvicorn ran with `reload=True`
+  and spawned a reloader subprocess — at best wasteful, at worst a second
+  process fighting over `data/backtester.db`. `reload` now defaults off.
+- `config.py` resolved `DATABASE_PATH`, `SECRET_KEY_FILE` and `MARKET_DATA_DIR`
+  relative to the **current directory**; starting the server from any other
+  directory silently created a fresh empty database. Relative paths are now
+  anchored to the repository root.
+- CORS was hardcoded to `http://localhost:*` / `http://127.0.0.1:*`; it now
+  reads `ALLOWED_ORIGINS`. (Credentials are sent, so a public origin has to be
+  named explicitly — a wildcard cannot be combined with credentials — but note
+  that the UI itself makes only same-origin requests, so CORS headers are not
+  what makes the public site work.)

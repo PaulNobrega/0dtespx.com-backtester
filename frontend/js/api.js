@@ -2,7 +2,38 @@
  * API client for backend communication
  */
 
-const API_BASE = '';
+/**
+ * Directory this page is served from, without a trailing slash.
+ *
+ * The app may live behind a path prefix (deployed publicly at
+ * `/backtester/`); every endpoint below is absolute (`/api/...`), so without
+ * the prefix the browser asked the DOMAIN ROOT for `/api/auth/login` and got
+ * nginx's `try_files ... =404` -- the login form rendered but every submit
+ * returned 404 while the server was perfectly healthy.
+ *
+ * Derived from the document rather than configured, so the same build works
+ * both mounted under a prefix and served at `/`. A <base> tag wins when
+ * present because it is authoritative for relative resolution.
+ */
+function resolveBasePath() {
+    try {
+        const baseTag = document.querySelector('base[href]');
+        if (baseTag) return new URL(baseTag.getAttribute('href'),
+                                    window.location.href).pathname.replace(/\/+$/, '');
+        if (document.baseURI) {
+            return new URL('.', document.baseURI).pathname.replace(/\/+$/, '');
+        }
+    } catch (error) {
+        console.warn('api: could not derive the base path; using root.', error);
+    }
+    return '';
+}
+
+const API_BASE = resolveBasePath();
+if (API_BASE && !window.__synthaiApiBaseLogged) {
+    window.__synthaiApiBaseLogged = true;
+    console.debug(`api: serving under '${API_BASE}'`);
+}
 
 class ApiClient {
     /**
@@ -469,7 +500,9 @@ class SweepEvents {
         let socket;
         try {
             const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            socket = new WebSocket(`${proto}//${window.location.host}/ws`);
+            // Same prefix as the REST base: behind /backtester/ the events
+            // endpoint is /backtester/ws, not the site root's /ws.
+            socket = new WebSocket(`${proto}//${window.location.host}${API_BASE}/ws`);
         } catch (error) {
             this._schedule();
             return;

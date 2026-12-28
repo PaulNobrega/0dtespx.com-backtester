@@ -117,6 +117,24 @@ the reason a `<base>` tag alone is not the whole fix.
 `/backtester/static` during rollouts only — an edge cache holding an older
 revision of `api.js` is what made the first fix look like it had done nothing.
 
+## The live contract (measured, not assumed)
+
+This is the server's *current* serving contract, which is why the arrangement is
+brittle. Against the app directly on `127.0.0.1:8100`:
+
+```
+/                       -> 200      /api/health            -> 200
+/backtester/            -> 404      /backtester/api/health -> 404
+/static/js/api.js       -> 200
+```
+
+The app serves **only the bare paths**. Nothing prefixed exists, so the public
+`/backtester/…` URLs are entirely the proxy's doing — and the unit's own
+`uvicorn backend.main:app` has no `BASE_PATH`, no `--root-path`, and the `.env`
+sets neither `BASE_PATH` nor `ALLOWED_ORIGINS` (it carries `HOST`/`PORT`/
+`USE_MOCK` only). Replacing that nginx block with a plain pass-through, or
+moving to another host, drops the site.
+
 ## Hosting checklist
 
 1. `pip install -r requirements.txt`

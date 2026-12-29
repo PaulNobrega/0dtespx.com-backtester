@@ -189,6 +189,10 @@ _MATERIALISE_SKIP = {
     "EXIT_METHOD",
     "ENTRY_TIME_START",
     "ENTRY_TIME_END",
+    "ENTRY_MODE",
+    "ENTRY_WINDOW_MINUTES",
+    "SCAN_INTERVAL_MINUTES",
+    "CONDITION_POLICY",
     # Gate thresholds, not neutral values: a filter stays off until the
     # definition sets it (materialising them turned a plain fixed-time
     # strategy into a VIX-band trade).

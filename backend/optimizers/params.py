@@ -82,14 +82,37 @@ def identity_params(params: dict[str, Any]) -> dict[str, Any]:
     the time as written, and its clamp warning).
     """
     from ..param_catalog import TIME_PARAMS
-    from ..signals.schedule import format_clock, parse_clock_time
+    from ..signals.schedule import SESSION_LAST_MIN, format_clock, parse_clock_time
 
     out = canonical_params(params)
-    for name, value in out.items():
+    for name, value in list(out.items()):
         if name in TIME_PARAMS and isinstance(value, str):
             minute = parse_clock_time(value)
             if minute is not None:
                 out[name] = format_clock(minute)
+
+    # Deduplicate equivalent effective entry window configs:
+    # e.g., ENTRY_TIME_START="09:45" + ENTRY_WINDOW_MINUTES=5 == ENTRY_TIME_START="09:45" + ENTRY_TIME_END="09:50"
+    entry_mode = str(out.get("ENTRY_MODE") or "").strip().lower() or None
+    has_win_cfg = "ENTRY_WINDOW_MINUTES" in out or "SCAN_INTERVAL_MINUTES" in out
+    if entry_mode == "window" or has_win_cfg:
+        out["ENTRY_MODE"] = "window"
+        if "ENTRY_WINDOW_MINUTES" in out and "ENTRY_TIME_START" in out:
+            start_m = parse_clock_time(out["ENTRY_TIME_START"]) if isinstance(out["ENTRY_TIME_START"], str) else None
+            wm = out.get("ENTRY_WINDOW_MINUTES")
+            if start_m is not None and isinstance(wm, (int, float)) and not isinstance(wm, bool) and wm > 0:
+                derived_end = start_m + int(wm)
+                if derived_end <= SESSION_LAST_MIN and "ENTRY_TIME_END" not in out:
+                    out["ENTRY_TIME_END"] = format_clock(derived_end)
+                    out.pop("ENTRY_WINDOW_MINUTES", None)
+                elif derived_end <= SESSION_LAST_MIN and isinstance(out.get("ENTRY_TIME_END"), str):
+                    end_m = parse_clock_time(out["ENTRY_TIME_END"])
+                    if end_m == derived_end:
+                        out.pop("ENTRY_WINDOW_MINUTES", None)
+        if out.get("SCAN_INTERVAL_MINUTES") is None:
+            out["SCAN_INTERVAL_MINUTES"] = 1
+        if not out.get("CONDITION_POLICY"):
+            out["CONDITION_POLICY"] = "first_match"
     return out
 
 

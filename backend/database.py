@@ -216,6 +216,13 @@ class Database:
                 ("window_sessions", "INTEGER"),
                 ("slippage_setting", "TEXT"),
                 ("window_scanned", "TEXT"),
+                # Entry timing window & scan interval metadata (backward compatible)
+                ("entry_mode", "TEXT"),
+                ("entry_window_start", "TEXT"),
+                ("entry_window_end", "TEXT"),
+                ("entry_window_minutes", "INTEGER"),
+                ("scan_interval_minutes", "INTEGER"),
+                ("condition_policy", "TEXT"),
             ],
             "sweep_batches": [
                 ("grid_params_json", "TEXT"),
@@ -229,6 +236,7 @@ class Database:
                 ("request_json", "TEXT"),
                 ("owner_token", "TEXT"),
                 ("heartbeat_at", "REAL"),
+                ("entry_window_config_json", "TEXT"),
             ],
             # Definition provenance (ENTRY-9): JSON source, JSON list of
             # unsupported settings, free-text notes.
@@ -591,6 +599,7 @@ class Database:
         data_source: Optional[str] = None,
         objectives: Optional[list[dict[str, str]]] = None,
         request: Optional[dict[str, Any]] = None,
+        entry_window_config: Optional[dict[str, Any]] = None,
     ) -> int:
         """Create a new sweep batch. Returns batch ID.
 
@@ -600,6 +609,12 @@ class Database:
         now = datetime.now(timezone.utc).isoformat()
         if objectives is None and objective_metric and objective_direction:
             objectives = [{"metric": objective_metric, "direction": objective_direction}]
+        if entry_window_config is None and grid_params:
+            _win_keys = ("ENTRY_MODE", "ENTRY_TIME_START", "ENTRY_TIME_END",
+                         "ENTRY_WINDOW_MINUTES", "SCAN_INTERVAL_MINUTES", "CONDITION_POLICY")
+            found = {k: grid_params[k] for k in _win_keys if k in grid_params}
+            if found:
+                entry_window_config = found
 
         cursor = self.conn.cursor()
         cursor.execute(
@@ -607,8 +622,8 @@ class Database:
             INSERT INTO sweep_batches
             (name, strategy_ids_json, sweep_mode, objective_metric, objective_direction,
              budget_pct, overwrite_existing, concurrency, status, total_combinations, created_at, updated_at,
-             grid_params_json, data_source, objectives_json, request_json, paused_seconds)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, 0)
+             grid_params_json, data_source, objectives_json, request_json, entry_window_config_json, paused_seconds)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, 0)
             """,
             (
                 name,
@@ -626,6 +641,7 @@ class Database:
                 data_source,
                 json.dumps(objectives) if objectives else None,
                 _json_text(request) if request is not None else None,
+                _json_text(entry_window_config) if entry_window_config is not None else None,
             ),
         )
         self.conn.commit()
@@ -1029,6 +1045,7 @@ class Database:
         values["metrics_version"] = metrics.get("metrics_version") if metrics else None
         raw_json, raw_z = encode_raw_payload(raw_response)
         values.update(_window_values(status, raw_response, window))
+        values.update(_entry_window_columns(params))
 
         cursor = self.conn.cursor()
         existing = self.get_run_by_param_hash(param_hash)
@@ -1123,6 +1140,8 @@ class Database:
         strategy_id: Optional[str] = None,
         run_ids: Optional[list[int]] = None,
         max_id: Optional[int] = None,
+        entry_mode: Optional[str] = None,
+        scan_interval_minutes: Optional[int] = None,
     ) -> tuple[str, list[Any]]:
         clauses = ["1=1"]
         params: list[Any] = []
@@ -1138,6 +1157,12 @@ class Database:
         if strategy_id is not None:
             clauses.append("strategy_id = ?")
             params.append(strategy_id)
+        if entry_mode is not None:
+            clauses.append("entry_mode = ?")
+            params.append(entry_mode)
+        if scan_interval_minutes is not None:
+            clauses.append("scan_interval_minutes = ?")
+            params.append(int(scan_interval_minutes))
         if run_ids is not None:
             ids = [int(i) for i in run_ids]
             if not ids:
@@ -1170,13 +1195,18 @@ class Database:
         order: str = "desc",
         run_ids: Optional[list[int]] = None,
         light: bool = False,
+        entry_mode: Optional[str] = None,
+        scan_interval_minutes: Optional[int] = None,
     ) -> list[dict[str, Any]]:
         """Runs matching the filters. ``batch_id`` matches batch membership.
 
         ``light=True`` skips the heavy columns (equity curve, daily seasonality,
         raw payload, Starlark) for list views.
         """
-        where, params = self._run_filters(batch_id, status, strategy_id, run_ids)
+        where, params = self._run_filters(
+            batch_id, status, strategy_id, run_ids,
+            entry_mode=entry_mode, scan_interval_minutes=scan_interval_minutes,
+        )
         columns = self._columns(light)
         query = (
             f"SELECT {columns} FROM backtest_runs WHERE {where} "
@@ -1383,12 +1413,63 @@ class Database:
         strategy_id: Optional[str] = None,
         run_ids: Optional[list[int]] = None,
         max_id: Optional[int] = None,
+        entry_mode: Optional[str] = None,
+        scan_interval_minutes: Optional[int] = None,
     ) -> int:
         """Count backtest runs with optional filters."""
-        where, params = self._run_filters(batch_id, status, strategy_id, run_ids, max_id)
+        where, params = self._run_filters(
+            batch_id, status, strategy_id, run_ids, max_id,
+            entry_mode=entry_mode, scan_interval_minutes=scan_interval_minutes,
+        )
         cursor = self.conn.cursor()
         cursor.execute(f"SELECT COUNT(*) FROM backtest_runs WHERE {where}", params)
         return cursor.fetchone()[0]
+
+
+def _entry_window_columns(params: Optional[dict[str, Any]]) -> dict[str, Any]:
+    """Extract entry timing window & scan interval columns from a run's parameters."""
+    p = params or {}
+    mode_raw = p.get("ENTRY_MODE") or p.get("entry_mode")
+    mode = str(mode_raw).strip().lower() if mode_raw is not None and str(mode_raw).strip() else None
+    start = p.get("ENTRY_TIME_START") or p.get("window_start")
+    end = p.get("ENTRY_TIME_END") or p.get("window_end")
+    wm_raw = p.get("ENTRY_WINDOW_MINUTES") if p.get("ENTRY_WINDOW_MINUTES") is not None else p.get("window_minutes")
+    si_raw = p.get("SCAN_INTERVAL_MINUTES") if p.get("SCAN_INTERVAL_MINUTES") is not None else p.get("scan_interval_minutes")
+    pol_raw = p.get("CONDITION_POLICY") or p.get("condition_policy")
+    pol = str(pol_raw).strip().lower() if pol_raw is not None and str(pol_raw).strip() else None
+
+    if mode is None and (wm_raw is not None or si_raw is not None):
+        mode = "window"
+    try:
+        wm = int(wm_raw) if wm_raw is not None and not isinstance(wm_raw, bool) else None
+    except (TypeError, ValueError):
+        wm = None
+    try:
+        si = int(si_raw) if si_raw is not None and not isinstance(si_raw, bool) else None
+    except (TypeError, ValueError):
+        si = None
+    if mode == "window" and si is None:
+        si = 1
+    if mode == "window" and pol is None:
+        pol = "first_match"
+
+    if start is not None and end is not None and wm is None and mode == "window":
+        try:
+            from .signals.schedule import parse_clock_time
+            sm, em = parse_clock_time(str(start)), parse_clock_time(str(end))
+            if sm is not None and em is not None and em > sm:
+                wm = em - sm
+        except Exception:
+            pass
+
+    return {
+        "entry_mode": mode,
+        "entry_window_start": str(start) if start is not None else None,
+        "entry_window_end": str(end) if end is not None else None,
+        "entry_window_minutes": wm,
+        "scan_interval_minutes": si,
+        "condition_policy": pol,
+    }
 
 
 #: Scalar metric columns of backtest_runs (names match backend.metrics keys).

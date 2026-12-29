@@ -676,6 +676,8 @@ class SweepBatch(BaseModel):
     optimizer_params: Optional[dict[str, Any]] = None
     #: Backtest windows of the completed member runs (:class:`SweepWindow`).
     window: Optional[SweepWindow] = None
+    #: Entry window / scan interval sweep configuration metadata, when swept.
+    entry_window_config: Optional[dict[str, Any]] = None
 
     @field_validator("strategy_ids", mode="before")
     @classmethod
@@ -888,6 +890,14 @@ class RunSummary(BaseModel):
     window_sessions: Optional[int] = None
     #: The platform's slippage setting as sent, e.g. "0.05".
     slippage_setting: Optional[str] = None
+
+    # Entry timing window & scan interval metadata (null on legacy rows).
+    entry_mode: Optional[str] = None
+    entry_window_start: Optional[str] = None
+    entry_window_end: Optional[str] = None
+    entry_window_minutes: Optional[int] = None
+    scan_interval_minutes: Optional[int] = None
+    condition_policy: Optional[str] = None
 
     #: "live" = platform backtest, "mock" = synthetic offline result,
     #: "unknown" = legacy row stored before runs were tagged.

@@ -219,6 +219,18 @@ class QueueUI {
      * (optuna / pareto; it overrides the budget), otherwise the budget share,
      * with population x generations for a genetic sweep that set both.
      */
+    entryWindowHtml(sweep) {
+        const cfg = sweep && sweep.entry_window_config;
+        if (!cfg || typeof cfg !== 'object') return '';
+        const parts = [];
+        if (cfg.ENTRY_WINDOW_MINUTES) parts.push('window duration');
+        if (cfg.SCAN_INTERVAL_MINUTES) parts.push('scan interval');
+        if (cfg.ENTRY_TIME_START || cfg.ENTRY_TIME_END) parts.push('entry time');
+        if (cfg.ENTRY_MODE) parts.push('entry mode');
+        if (!parts.length) return '';
+        return `<span title="Sweeps ${this.escape(parts.join(', '))}">Timing: <strong>${this.escape(parts.join(', '))}</strong></span>`;
+    }
+
     budgetHtml(sweep) {
         const e = (v) => this.escape(v);
         const p = (sweep && sweep.optimizer_params) || {};
@@ -802,6 +814,7 @@ class QueueUI {
                     <span title="${e(objText)}">Objective${objectives.length > 1 ? 's' : ''}: ${e(objText)}</span>
                     <span title="${e(names.join('\n'))}">Strategies: ${names.length}${names.length === 1 ? ` (${e(names[0])})` : ''}</span>
                     ${this.budgetHtml(sweep)}
+                    ${this.entryWindowHtml(sweep)}
                     <span>Concurrency: ${sweep.concurrency != null ? e(sweep.concurrency) : fmt.DASH}</span>
                 </p>
                 ${settings ? `<p class="sweep-meta sweep-settings" title="Resolved optimizer settings stored with the sweep (seeds included, so it can be reproduced)">${e(settings)}</p>` : ''}

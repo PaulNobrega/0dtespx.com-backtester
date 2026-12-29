@@ -1655,6 +1655,8 @@ async def list_runs(
     batch_id: Optional[int] = None,
     strategy_id: Optional[str] = None,
     status: Optional[str] = None,
+    entry_mode: Optional[str] = Query(None, description="Filter by entry_mode ('exact' or 'window')"),
+    scan_interval_minutes: Optional[int] = Query(None, ge=1, le=60, description="Filter by scan_interval_minutes"),
     sort: Optional[str] = Query(None, description="Sort field (id, created_at, updated_at or any metric column)"),
     order: Literal["asc", "desc"] = "desc",
     limit: int = Query(100, ge=1, le=1000),
@@ -1680,12 +1682,16 @@ async def list_runs(
             raise HTTPException(status_code=422, detail="pareto_only=1 requires batch_id.")
         pareto_ids = _pareto_front_run_ids(batch_id, objectives)
         runs = db.get_backtest_runs(run_ids=pareto_ids, status="completed", strategy_id=strategy_id,
-                                    sort=sort, order=order, limit=limit, offset=offset, light=True)
-        total = db.count_backtest_runs(run_ids=pareto_ids, status="completed", strategy_id=strategy_id)
+                                    sort=sort, order=order, limit=limit, offset=offset, light=True,
+                                    entry_mode=entry_mode, scan_interval_minutes=scan_interval_minutes)
+        total = db.count_backtest_runs(run_ids=pareto_ids, status="completed", strategy_id=strategy_id,
+                                       entry_mode=entry_mode, scan_interval_minutes=scan_interval_minutes)
     else:
         runs = db.get_backtest_runs(batch_id=batch_id, status=status, strategy_id=strategy_id,
-                                    sort=sort, order=order, limit=limit, offset=offset, light=True)
-        total = db.count_backtest_runs(batch_id=batch_id, status=status, strategy_id=strategy_id)
+                                    sort=sort, order=order, limit=limit, offset=offset, light=True,
+                                    entry_mode=entry_mode, scan_interval_minutes=scan_interval_minutes)
+        total = db.count_backtest_runs(batch_id=batch_id, status=status, strategy_id=strategy_id,
+                                       entry_mode=entry_mode, scan_interval_minutes=scan_interval_minutes)
 
     return BacktestRunsResponse(
         runs=[_run_summary(r) for r in runs],

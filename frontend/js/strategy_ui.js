@@ -193,6 +193,10 @@ class StrategyUI {
                 if (panel) panel.hidden = true;
             });
         }
+        const exactBtn = document.getElementById('entryModeExactBtn');
+        const windowBtn = document.getElementById('entryModeWindowBtn');
+        if (exactBtn) exactBtn.addEventListener('click', () => this.setEntryMode('exact'));
+        if (windowBtn) windowBtn.addEventListener('click', () => this.setEntryMode('window'));
         document.getElementById('strategyBuilderForm').addEventListener('submit', (e) => {
             e.preventDefault();
             this.saveBuilder();
@@ -2293,6 +2297,7 @@ class StrategyUI {
 
         // Saved parameters the catalog does not know are listed, never dropped.
         const unknown = Object.keys(values).filter(n => n !== 'STRUCTURE' && !defs[n]);
+        this.syncEntryModeUI();
         if (unknown.length) {
             const section = document.createElement('section');
             section.className = 'param-category';
@@ -5623,8 +5628,30 @@ class StrategyUI {
         return Number.isFinite(n) ? n : null;
     }
 
+    /** Parse HH:MM (24-hour ET) into minutes since midnight, or null. */
+    static parseClockMinutes(token) {
+        const t = String(token ?? '').trim();
+        const m = t.match(/^(\d{1,2}):(\d{2})$/);
+        if (!m) return null;
+        const h = Number(m[1]);
+        const min = Number(m[2]);
+        if (!Number.isInteger(h) || !Number.isInteger(min) || h < 0 || h > 23 || min < 0 || min > 59) return null;
+        return h * 60 + min;
+    }
+
+    static formatClockMinutes(total) {
+        const h = String(Math.floor(total / 60)).padStart(2, '0');
+        const m = String(total % 60).padStart(2, '0');
+        return `${h}:${m}`;
+    }
+
+    static ENTRY_FIRST_MIN = 9 * 60 + 31;  // 09:31 EST
+    static ENTRY_LAST_START_MIN = 15 * 60 + 59;  // 15:59 EST
+    static ENTRY_CLOSE_MIN = 16 * 60;  // 16:00 EST (exclusive window end)
+
     isSweepable(name, def) {
-        if (name === 'DAYS_OF_WEEK') return true;
+        if (name === 'SCAN_INTERVAL_MINUTES') return false;
+        if (name === 'DAYS_OF_WEEK' || name === 'ENTRY_TIME_START') return true;
         if (!def) return false;
         if (def.sweep_min != null && def.sweep_max != null) return true;
         return Array.isArray(def.sweep_values) && def.sweep_values.length > 0;
@@ -5632,8 +5659,64 @@ class StrategyUI {
 
     sweepKind(name, def) {
         if (name === 'DAYS_OF_WEEK') return 'days';
+        if (name === 'ENTRY_TIME_START') return 'time';
         if (def && def.sweep_min != null && def.sweep_max != null) return 'range';
         return 'values';
+    }
+
+    setEntryMode(mode) {
+        const values = this._builderValues || {};
+        if (mode === 'window') {
+            values.ENTRY_MODE = 'window';
+            if (values.ENTRY_TIME_START == null || values.ENTRY_TIME_START === '') values.ENTRY_TIME_START = '09:45';
+            if (values.ENTRY_WINDOW_MINUTES == null && values.ENTRY_TIME_END == null) values.ENTRY_WINDOW_MINUTES = 5;
+            delete values.SCAN_INTERVAL_MINUTES;
+            if (!values.CONDITION_POLICY) values.CONDITION_POLICY = 'first_match';
+        } else {
+            values.ENTRY_MODE = 'exact';
+            delete values.ENTRY_WINDOW_MINUTES;
+            delete values.SCAN_INTERVAL_MINUTES;
+            delete values.CONDITION_POLICY;
+        }
+        this._builderValues = values;
+        this.markPreviewStale();
+        this.renderBuilderTabs();
+    }
+
+    syncEntryModeUI() {
+        const exactBtn = document.getElementById('entryModeExactBtn');
+        const windowBtn = document.getElementById('entryModeWindowBtn');
+        const hint = document.getElementById('entryModeHint');
+        if (!exactBtn || !windowBtn) return;
+        const v = this._builderValues || {};
+        const isWindow = v.ENTRY_MODE === 'window' || v.ENTRY_WINDOW_MINUTES != null || v.SCAN_INTERVAL_MINUTES != null;
+        exactBtn.setAttribute('aria-pressed', String(!isWindow));
+        windowBtn.setAttribute('aria-pressed', String(isWindow));
+        exactBtn.classList.toggle('btn-primary', !isWindow);
+        windowBtn.classList.toggle('btn-primary', isWindow);
+        if (!hint) return;
+        hint.classList.remove('hint-error', 'hint-warn');
+        if (!isWindow) {
+            hint.textContent = 'Single-timestamp entry (legacy compatible).';
+            return;
+        }
+        const parseMin = (t) => {
+            const mins = StrategyUI.parseClockMinutes(t);
+            return mins != null && mins >= 570 && mins <= StrategyUI.ENTRY_LAST_START_MIN ? mins : null;
+        };
+        const sm = parseMin(v.ENTRY_TIME_START);
+        const em = v.ENTRY_WINDOW_MINUTES != null && sm != null ? sm + Number(v.ENTRY_WINDOW_MINUTES) : StrategyUI.parseClockMinutes(v.ENTRY_TIME_END);
+        if (sm == null) {
+            hint.textContent = 'Earliest entry window time must be between 09:31 and 15:59 EST.';
+            hint.classList.add('hint-error');
+        } else if (em == null || em <= sm || em > StrategyUI.ENTRY_CLOSE_MIN) {
+            hint.textContent = 'Window end must be after start and at or before 16:00 EST.';
+            hint.classList.add('hint-error');
+        } else {
+            const dur = em - sm;
+            const endStr = StrategyUI.formatClockMinutes(em);
+            hint.textContent = `Window ${v.ENTRY_TIME_START}–${endStr} (${dur} min), 1-min scan, first match.`;
+        }
     }
 
     /** Sweepable params of the selected strategies with their current values. */
@@ -5649,6 +5732,18 @@ class StrategyUI {
                 map.set(name, entry);
             });
         });
+        // Always offer Earliest Entry Window Time and Entry Window Duration
+        // when at least one strategy is selected (1-minute scan is always used).
+        if (this.getSelectedStrategies().length) {
+            ['ENTRY_TIME_START', 'ENTRY_WINDOW_MINUTES'].forEach((name) => {
+                if (!map.has(name) && defs[name] && this.isSweepable(name, defs[name])) {
+                    const fallback = name === 'ENTRY_TIME_START'
+                        ? ['09:31']
+                        : (defs[name].sweep_min != null ? [defs[name].sweep_min] : []);
+                    map.set(name, { name, def: defs[name], values: fallback, strategies: this.getSelectedStrategies().length });
+                }
+            });
+        }
         // Alphabetical, the two ends of a pair in reading order (Min before Max).
         return [...map.values()].sort((a, b) => {
             const ka = StrategyUI.pairKey(a.name);
@@ -5672,6 +5767,18 @@ class StrategyUI {
                 state.max = def.sweep_max != null ? String(def.sweep_max) : '';
             }
             state.increment = def.sweep_step != null ? String(def.sweep_step) : '';
+        } else if (kind === 'time') {
+            const mins = candidate.values
+                .map(v => StrategyUI.parseClockMinutes(v))
+                .filter(m => m != null && m >= StrategyUI.ENTRY_FIRST_MIN && m <= StrategyUI.ENTRY_LAST_START_MIN);
+            if (mins.length) {
+                state.min = StrategyUI.formatClockMinutes(Math.min(...mins));
+                state.max = StrategyUI.formatClockMinutes(Math.max(...mins));
+            } else {
+                state.min = '09:31';
+                state.max = '10:30';
+            }
+            state.increment = '5';
         } else if (kind === 'days') {
             const codes = candidate.values
                 .map(v => StrategyUI.decodeDays(v))
@@ -5730,7 +5837,41 @@ class StrategyUI {
         });
         panel.appendChild(header);
 
-        candidates.forEach(candidate => panel.appendChild(this.buildSweepRow(candidate, selectedCount)));
+        // Group sweep rows explicitly by section (Entry Timing first, then
+        // Entry Filters, Strike Selection, Exits, etc.) so related controls sit together.
+        const SECTION_ORDER = [
+            'Entry Timing',
+            'Entry Filters',
+            'Entry ORB Filters',
+            'Entry Technical Filters',
+            'Allocation',
+            'Strike Selection',
+            'Profit Target',
+            'Monitored Stops',
+            'Trailing Stops',
+            'Exit Miscellaneous',
+            'Exit Method',
+        ];
+        const bySection = new Map();
+        candidates.forEach((candidate) => {
+            const sec = (candidate.def && candidate.def.section) || 'Other Parameters';
+            if (!bySection.has(sec)) bySection.set(sec, []);
+            bySection.get(sec).push(candidate);
+        });
+        const orderedSections = [...bySection.keys()].sort((a, b) => {
+            const ia = SECTION_ORDER.indexOf(a);
+            const ib = SECTION_ORDER.indexOf(b);
+            const ra = ia === -1 ? Infinity : ia;
+            const rb = ib === -1 ? Infinity : ib;
+            return ra !== rb ? ra - rb : a.localeCompare(b);
+        });
+        orderedSections.forEach((secName) => {
+            const heading = document.createElement('div');
+            heading.className = 'sweep-section-heading';
+            heading.textContent = secName;
+            panel.appendChild(heading);
+            bySection.get(secName).forEach(candidate => panel.appendChild(this.buildSweepRow(candidate, selectedCount)));
+        });
         this.updateTotalCombinations();
     }
 
@@ -5830,25 +5971,29 @@ class StrategyUI {
             const fieldNames = { min: 'minimum', max: 'maximum', increment: 'increment' };
             const mk = (cls, key, placeholder) => {
                 const input = document.createElement('input');
-                input.type = kind === 'range' ? 'number' : 'text';
-                if (input.type === 'number') input.step = 'any';
+                const isNum = kind === 'range' || (kind === 'time' && key === 'increment');
+                input.type = isNum ? 'number' : 'text';
+                if (input.type === 'number') input.step = kind === 'time' ? '1' : 'any';
+                if (kind === 'time' && key === 'increment') input.min = '1';
                 input.className = cls;
-                input.setAttribute('aria-label', `${rowLabel} ${fieldNames[key]}`);
+                input.setAttribute('aria-label', `${rowLabel} ${fieldNames[key]}${kind === 'time' && key === 'increment' ? ' (minutes)' : ''}`);
                 input.placeholder = placeholder;
                 input.value = state[key] ?? '';
                 input.dataset.key = key;
                 inputs.push(input);
                 return input;
             };
-            const minInput = mk('sweep-min', 'min', def.sweep_min != null ? String(def.sweep_min) : 'min');
-            const maxInput = mk('sweep-max', 'max', def.sweep_max != null ? String(def.sweep_max) : 'max');
-            const stepInput = mk('sweep-increment', 'increment', def.sweep_step != null ? String(def.sweep_step) : 'step');
+            const minInput = mk('sweep-min', 'min', kind === 'time' ? '09:31' : (def.sweep_min != null ? String(def.sweep_min) : 'min'));
+            const maxInput = mk('sweep-max', 'max', kind === 'time' ? '15:59' : (def.sweep_max != null ? String(def.sweep_max) : 'max'));
+            const stepInput = mk('sweep-increment', 'increment', kind === 'time' ? '5' : (def.sweep_step != null ? String(def.sweep_step) : 'step'));
             if (kind === 'values') {
                 [minInput, maxInput, stepInput].forEach((el) => { el.disabled = true; el.placeholder = '\u2014'; });
             }
-            let catalogHint = def.sweep_min != null
-                ? `Catalog suggestion: ${def.sweep_min} to ${def.sweep_max} step ${def.sweep_step ?? 1}`
-                : '';
+            let catalogHint = kind === 'time'
+                ? 'EST session time: earliest 09:31, latest start 15:59 (window end ≤ 16:00). Increment in minutes.'
+                : (def.sweep_min != null
+                    ? `Catalog suggestion: ${def.sweep_min} to ${def.sweep_max} step ${def.sweep_step ?? 1}`
+                    : '');
             if (catalogHint && def.unit_method_param && chip && chip.dataset.unit !== def.unit) {
                 const info = StrategyUI.UNIT_INFO[def.unit];
                 catalogHint += ` (${info ? info.chip : def.unit}, the default method's unit; check it against the strategies' method)`;
@@ -5859,9 +6004,11 @@ class StrategyUI {
             valuesInput.type = 'text';
             valuesInput.className = 'sweep-values';
             valuesInput.setAttribute('aria-label', `${rowLabel} values (comma-separated)`);
-            valuesInput.placeholder = Array.isArray(def.sweep_values) && def.sweep_values.length
-                ? def.sweep_values.join(', ')
-                : 'a, b, c';
+            valuesInput.placeholder = kind === 'time'
+                ? '09:35, 09:45, 10:00'
+                : (Array.isArray(def.sweep_values) && def.sweep_values.length
+                    ? def.sweep_values.join(', ')
+                    : 'a, b, c');
             valuesInput.value = state.values || '';
             valuesInput.dataset.key = 'values';
             inputs.push(valuesInput);
@@ -5872,7 +6019,7 @@ class StrategyUI {
             row.appendChild(valuesInput);
 
             const syncDisabled = () => {
-                if (kind !== 'range') return;
+                if (kind !== 'range' && kind !== 'time') return;
                 const hasValues = valuesInput.value.trim() !== '';
                 [minInput, maxInput, stepInput].forEach((el) => {
                     el.disabled = hasValues;
@@ -6197,6 +6344,65 @@ class StrategyUI {
             return result;
         }
 
+        if (kind === 'time') {
+            const valuesText = read('.sweep-values');
+            if (valuesText !== '') {
+                const tokens = valuesText.split(',').map(s => s.trim()).filter(Boolean);
+                if (!tokens.length) {
+                    result.error = 'The Values list is empty.';
+                    return result;
+                }
+                const parsed = [];
+                for (const tok of tokens) {
+                    const m = StrategyUI.parseClockMinutes(tok);
+                    if (m == null) {
+                        result.error = `"${tok}" is not a valid HH:MM time (EST).`;
+                        return result;
+                    }
+                    if (m < StrategyUI.ENTRY_FIRST_MIN || m > StrategyUI.ENTRY_LAST_START_MIN) {
+                        result.error = `"${tok}" is outside 09:31–15:59 EST (latest window end 16:00 EST).`;
+                        return result;
+                    }
+                    parsed.push(StrategyUI.formatClockMinutes(m));
+                }
+                const unique = [...new Set(parsed)];
+                result.payload = { values: unique };
+                result.count = unique.length;
+                return result;
+            }
+            const minM = StrategyUI.parseClockMinutes(read('.sweep-min'));
+            const maxM = StrategyUI.parseClockMinutes(read('.sweep-max'));
+            const incRaw = StrategyUI.parseNumberToken(read('.sweep-increment'));
+            if (minM == null || maxM == null || incRaw == null) {
+                result.error = 'Enter Min (HH:MM), Max (HH:MM) and Increment (minutes).';
+                return result;
+            }
+            if (minM < StrategyUI.ENTRY_FIRST_MIN || maxM > StrategyUI.ENTRY_LAST_START_MIN) {
+                result.error = 'Earliest entry window time must be between 09:31 and 15:59 EST (window end ≤ 16:00 EST).';
+                return result;
+            }
+            if (minM > maxM) {
+                result.error = 'Min time must not be after Max time.';
+                return result;
+            }
+            if (!Number.isInteger(incRaw) || incRaw < 1) {
+                result.error = 'Increment must be a positive whole number of minutes.';
+                return result;
+            }
+            const expanded = StrategyUI.rangeCount(minM, maxM, incRaw);
+            if (expanded.error) {
+                result.error = expanded.error;
+                return result;
+            }
+            result.payload = {
+                min: StrategyUI.formatClockMinutes(minM),
+                max: StrategyUI.formatClockMinutes(maxM),
+                increment: incRaw,
+            };
+            result.count = expanded.count;
+            return result;
+        }
+
         if (kind !== 'range') {
             result.error = 'Enter a comma-separated Values list.';
             return result;
@@ -6279,6 +6485,41 @@ class StrategyUI {
             out.counts[res.name] = res.count;
             product *= res.count;
         });
+        // Cross-row entry window bounds check: earliest start >= 09:31 EST,
+        // latest window end (start + duration) <= 16:00 EST, and scan step <= duration.
+        const maxOf = (spec) => {
+            if (!spec) return null;
+            if (Array.isArray(spec.values) && spec.values.length) {
+                const nums = spec.values.map(v => typeof v === 'string' ? StrategyUI.parseClockMinutes(v) : Number(v)).filter(Number.isFinite);
+                return nums.length ? Math.max(...nums) : null;
+            }
+            if (typeof spec.max === 'string') return StrategyUI.parseClockMinutes(spec.max);
+            return Number.isFinite(Number(spec.max)) ? Number(spec.max) : null;
+        };
+        const minOf = (spec) => {
+            if (!spec) return null;
+            if (Array.isArray(spec.values) && spec.values.length) {
+                const nums = spec.values.map(v => typeof v === 'string' ? StrategyUI.parseClockMinutes(v) : Number(v)).filter(Number.isFinite);
+                return nums.length ? Math.min(...nums) : null;
+            }
+            if (typeof spec.min === 'string') return StrategyUI.parseClockMinutes(spec.min);
+            return Number.isFinite(Number(spec.min)) ? Number(spec.min) : null;
+        };
+        const startMax = maxOf(out.ranges.ENTRY_TIME_START);
+        const durMax = maxOf(out.ranges.ENTRY_WINDOW_MINUTES);
+        if (startMax != null && durMax != null && startMax + durMax > StrategyUI.ENTRY_CLOSE_MIN) {
+            out.errors.push(
+                `Entry window exceeds 16:00 EST: latest start ${StrategyUI.formatClockMinutes(startMax)} `
+                + `+ max duration ${durMax} min = ${StrategyUI.formatClockMinutes(startMax + durMax)} EST. `
+                + `Lower Max time or duration so end is ≤ 16:00 EST.`
+            );
+        }
+        const scanMin = minOf(out.ranges.SCAN_INTERVAL_MINUTES);
+        if (scanMin != null && durMax != null && scanMin > durMax) {
+            out.errors.push(
+                `Entry Scan Interval (${scanMin} min) exceeds max Entry Window Duration (${durMax} min).`
+            );
+        }
         out.total = out.included && !out.errors.length ? product : 0;
         return out;
     }

@@ -243,9 +243,23 @@ class EntryPlan:
     #: OUTSIDE_MARKET_DATA: SKIP_SESSION | TRADE
     market_policy: str = "SKIP_SESSION"
     iv_level: Optional[IvLevel] = None
+    #: Entry timing window & scan interval (None = legacy single/window default)
+    entry_mode: Optional[str] = None
+    window_minutes: Optional[int] = None
+    scan_interval_minutes: Optional[int] = None
+    condition_policy: Optional[str] = None
     gates: list[str] = field(default_factory=list)
     #: ORB_DEBUG_LOG: log the range and every judged candle (no trading effect)
     debug: bool = False
+
+    @property
+    def needs_min_helper(self) -> bool:
+        """True when emitted entry code calls ``_min(ctx)``."""
+        return bool(
+            self.tracks_session
+            or self.gates_read_chain
+            or (self.scan_interval_minutes is not None and self.scan_interval_minutes > 1)
+        )
 
     @property
     def window_text(self) -> tuple[str, str]:
@@ -405,8 +419,94 @@ def analyse_entry(params: dict[str, Any], structure: Optional[str] = None) -> tu
     r.dead += no_effect
 
     # --- window and days -----------------------------------------------------
+    from .schedule import SESSION_LAST_MIN
+
     start = r.time("ENTRY_TIME_START")  # (every available model has a default window)
     end = r.time("ENTRY_TIME_END")
+
+    entry_mode: Optional[str] = None
+    window_minutes: Optional[int] = None
+    scan_interval_minutes: Optional[int] = None
+    condition_policy: Optional[str] = None
+
+    if r.explicit("ENTRY_MODE"):
+        raw_mode = str(r.p["ENTRY_MODE"]).strip().lower()
+        if raw_mode not in ("exact", "window"):
+            r.fatal.append("ENTRY_MODE=%r must be 'exact' or 'window'." % (r.p["ENTRY_MODE"],))
+        else:
+            entry_mode = raw_mode
+    if r.explicit("CONDITION_POLICY"):
+        raw_pol = str(r.p["CONDITION_POLICY"]).strip().lower()
+        if raw_pol not in ("first_match",):
+            r.fatal.append("CONDITION_POLICY=%r must be 'first_match'." % (r.p["CONDITION_POLICY"],))
+        else:
+            condition_policy = raw_pol
+
+    has_window_cfg = r.explicit("ENTRY_WINDOW_MINUTES") or r.explicit("SCAN_INTERVAL_MINUTES")
+    if entry_mode == "exact" and has_window_cfg:
+        r.no_effect(
+            ["ENTRY_WINDOW_MINUTES", "SCAN_INTERVAL_MINUTES", "CONDITION_POLICY"],
+            "no effect when ENTRY_MODE='exact'",
+        )
+    elif entry_mode == "window" or has_window_cfg:
+        entry_mode = "window"
+        if condition_policy is None:
+            condition_policy = "first_match"
+        if r.explicit("ENTRY_WINDOW_MINUTES"):
+            max_dur = (16 * 60) - SESSION_FIRST_MIN  # 09:31 -> 16:00 EST = 389 min
+            wm = r.number(
+                "ENTRY_WINDOW_MINUTES",
+                r.p["ENTRY_WINDOW_MINUTES"],
+                lo=1,
+                hi=max_dur,
+                integer=True,
+                what="a whole number of minutes from 1 to %d" % max_dur,
+            )
+            if wm is not None and start is not None:
+                window_minutes = int(wm)
+                derived_end = start + window_minutes
+                if derived_end > 16 * 60:
+                    r.fatal.append(
+                        "ENTRY_TIME_START=%s + ENTRY_WINDOW_MINUTES=%d ends at %s, after 16:00 EST."
+                        % (format_clock(start), window_minutes, format_clock(derived_end))
+                    )
+                elif r.explicit("ENTRY_TIME_END") and end is not None and end != derived_end:
+                    r.fatal.append(
+                        "ENTRY_TIME_END=%s conflicts with ENTRY_TIME_START=%s + ENTRY_WINDOW_MINUTES=%d (%s)."
+                        % (format_clock(end), format_clock(start), window_minutes, format_clock(derived_end))
+                    )
+                else:
+                    end = min(derived_end, SESSION_LAST_MIN)
+        elif start is not None and end is not None and end > start:
+            window_minutes = end - start
+
+        if r.explicit("SCAN_INTERVAL_MINUTES"):
+            si = r.number(
+                "SCAN_INTERVAL_MINUTES",
+                r.p["SCAN_INTERVAL_MINUTES"],
+                lo=1,
+                hi=60,
+                integer=True,
+                what="a whole number of minutes from 1 to 60",
+            )
+            if si is not None:
+                scan_interval_minutes = int(si)
+                if start is not None and end is not None and end > start:
+                    dur = end - start
+                    if scan_interval_minutes > dur:
+                        r.fatal.append(
+                            "SCAN_INTERVAL_MINUTES=%d is larger than the entry window duration (%d min, %s-%s)."
+                            % (scan_interval_minutes, dur, format_clock(start), format_clock(end))
+                        )
+                    elif dur % scan_interval_minutes != 0:
+                        r.dead.append(
+                            "Entry window duration (%d min) is not evenly divisible by SCAN_INTERVAL_MINUTES=%d; "
+                            "the last scan runs before %s."
+                            % (dur, scan_interval_minutes, format_clock(end))
+                        )
+        else:
+            scan_interval_minutes = 1
+
     if start is not None and end is not None and start >= end:
         r.fatal.append("ENTRY_TIME_START=%s must be before ENTRY_TIME_END=%s (the end is exclusive)."
                        % (format_clock(start), format_clock(end)))
@@ -443,8 +543,16 @@ def analyse_entry(params: dict[str, Any], structure: Optional[str] = None) -> tu
             end = exit_at
 
     structures: tuple[str, ...] = (structure,) if structure else ()
-    plan = EntryPlan(model=model.key, window=(start or SESSION_FIRST_MIN, end or 959),
-                     weekdays=tuple(days or ()), structures=structures)
+    plan = EntryPlan(
+        model=model.key,
+        window=(start or SESSION_FIRST_MIN, end or 959),
+        weekdays=tuple(days or ()),
+        structures=structures,
+        entry_mode=entry_mode,
+        window_minutes=window_minutes,
+        scan_interval_minutes=scan_interval_minutes,
+        condition_policy=condition_policy,
+    )
 
     if model.key in ("orb", "orb_fade"):
         _analyse_orb(r, plan, model.key, structure)
@@ -1231,7 +1339,7 @@ def _f(value: float) -> str:
 def emit_helpers(plan: EntryPlan) -> str:
     """Helper functions the entry code calls (``_min``, ``_candle``, ``_orb_close``, ``_bar``, ``_count``)."""
     out = []
-    if plan.tracks_session or plan.gates_read_chain:
+    if plan.needs_min_helper:
         out.append('''\
 def _min(ctx):
     # Minute of day (ET).
@@ -1603,6 +1711,15 @@ def shape_values(plan: EntryPlan) -> dict[str, Any]:
         out["IV_SOURCE"] = plan.iv_level.source
     if plan.bundled:
         out["OUTSIDE_MARKET_DATA"] = plan.market_policy
+    if plan.entry_mode is not None:
+        out["ENTRY_MODE"] = plan.entry_mode
+        if plan.entry_mode == "window":
+            if plan.window_minutes is not None:
+                out["ENTRY_WINDOW_MINUTES"] = plan.window_minutes
+            if plan.condition_policy is not None:
+                out["CONDITION_POLICY"] = plan.condition_policy
+            if plan.scan_interval_minutes == 1:
+                out["SCAN_INTERVAL_MINUTES"] = 1
     return out
 
 
@@ -1806,6 +1923,16 @@ def emit_gate_lines(plan: EntryPlan, slots: int = 1) -> list[str]:
         if start > SESSION_FIRST_MIN:
             g += ["if _min(ctx) < %d:  # ENTRY_TIME_START %s" % (start, format_clock(start)), "    return"]
         g += ["if _min(ctx) >= %d:  # ENTRY_TIME_END %s (exclusive)" % (end, format_clock(end)), "    return"]
+    if plan.entry_mode == "window" and plan.scan_interval_minutes is not None and plan.scan_interval_minutes > 1:
+        start, end = plan.window
+        dur = end - start
+        g += [
+            "# Scan every SCAN_INTERVAL_MINUTES min from %s to %s (%s)"
+            % (format_clock(start), format_clock(end), plan.condition_policy or "first_match"),
+            "_wm = _min(ctx) - %d" % start,
+            "if _wm < 0 or _wm >= %d or _wm %% SCAN_INTERVAL_MINUTES != 0:" % dur,
+            "    return",
+        ]
     trade_outside = plan.market_policy == "TRADE"
     if plan.bundled and not trade_outside:
         g += ['if not ctx.state["md_ok"]:  # outside the bundled market data (OUTSIDE_MARKET_DATA)', "    return"]
@@ -2029,6 +2156,8 @@ def required_constants(plan: EntryPlan) -> set[str]:
                      if v is not None)
     if plan.ema_cross is not None:
         names.add("EMA_CROSS_THRESHOLD_PCT")
+    if plan.entry_mode == "window" and plan.scan_interval_minutes is not None and plan.scan_interval_minutes > 1:
+        names.add("SCAN_INTERVAL_MINUTES")
     return names
 
 
@@ -2045,6 +2174,7 @@ def constant_values(plan: EntryPlan) -> dict[str, Any]:
         "IV_MIN": plan.iv_level.low if plan.iv_level else None,
         "IV_MAX": plan.iv_level.high if plan.iv_level else None,
         "EMA_CROSS_THRESHOLD_PCT": plan.ema_cross.pct if plan.ema_cross else None,
+        "SCAN_INTERVAL_MINUTES": plan.scan_interval_minutes,
     }
     values.update(_band_values("MOVE_FROM_OPEN", plan.move_from_open))
     values.update(_band_values("MOVE_FROM_PRIOR_CLOSE", plan.move_from_prior_close))

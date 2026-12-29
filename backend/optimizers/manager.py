@@ -1487,9 +1487,12 @@ class OptimizerManager:
                 problems.append((loc, f"{raw_name} and another entry both set {name}."))
                 continue
             if isinstance(range_spec, dict) and "values" not in range_spec and ALL_PARAMS[name].get("param_type") != "number":
-                # Before expanding: a time range would otherwise be told to use numbers.
-                problems.append((loc, f"{name} is not numeric; give a values list instead of min/max."))
-                continue
+                from ..param_catalog import TIME_PARAMS
+
+                if name not in TIME_PARAMS:
+                    # Before expanding: a non-numeric non-time range should ask for values list.
+                    problems.append((loc, f"{name} is not numeric; give a values list instead of min/max."))
+                    continue
             try:
                 raw_values = expand_range(name, range_spec)
             except ValueError as exc:
@@ -1521,9 +1524,12 @@ class OptimizerManager:
 
         plans: list[StrategyPlan] = []
         used: set[str] = set()
+        _ALWAYS_SWEEPABLE_WINDOW_PARAMS = frozenset({
+            "ENTRY_MODE", "ENTRY_TIME_START", "ENTRY_WINDOW_MINUTES", "SCAN_INTERVAL_MINUTES", "CONDITION_POLICY",
+        })
         for index, (uuid, row) in enumerate(strategies):
             base = _strategy_params(row)
-            names = [n for n in swept if n in base]
+            names = [n for n in swept if n in base or n in _ALWAYS_SWEEPABLE_WINDOW_PARAMS]
             used.update(names)
             label = row.get("name") or row.get("strategy_id") or uuid
             signal_type = row.get("signal_type") or "time"

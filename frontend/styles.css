@@ -2120,6 +2120,17 @@ select:disabled {
     white-space: pre-line;
 }
 
+.sweep-section-heading {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent, #58a6ff);
+    padding: 0.75rem 0.5rem 0.3rem;
+    margin-top: 0.5rem;
+    border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+}
+
 .sweep-ranges-header {
     font-size: 0.75rem;
     font-weight: 700;

@@ -15,7 +15,7 @@ class ResultsUI {
         this.total = 0;            // rows matching the filters (server total)
         this.plotRuns = [];        // runs behind the correlator (all matching, up to PLOT_CAP)
         this.plotTotal = 0;
-        this.filters = { batch_id: '', strategy_id: '', status: '' };
+        this.filters = { batch_id: '', strategy_id: '', status: '', entry_mode: '' };
         this.sort = { field: 'id', order: 'desc' };
         this.page = 0;
         this.pageSize = 100;
@@ -99,6 +99,7 @@ class ResultsUI {
         on('runsBatchFilter', 'change', (e) => this.setFilters({ batch_id: e.target.value }));
         on('runsStrategyFilter', 'change', (e) => this.setFilters({ strategy_id: e.target.value }));
         on('runsStatusFilter', 'change', (e) => this.setFilters({ status: e.target.value }));
+        on('runsEntryModeFilter', 'change', (e) => this.setFilters({ entry_mode: e.target.value }));
         // Paging and sorting change only the table page, not the correlator dataset.
         on('runsPageSize', 'change', (e) => {
             this.pageSize = Number(e.target.value) || 100;
@@ -205,6 +206,7 @@ class ResultsUI {
         if (this.filters.batch_id !== '') out.batch_id = this.filters.batch_id;
         if (this.filters.strategy_id !== '') out.strategy_id = this.filters.strategy_id;
         if (this.filters.status !== '') out.status = this.filters.status;
+        if (this.filters.entry_mode !== '') out.entry_mode = this.filters.entry_mode;
         return out;
     }
 
@@ -230,6 +232,7 @@ class ResultsUI {
         set('runsBatchFilter', this.filters.batch_id);
         set('runsStrategyFilter', this.filters.strategy_id);
         set('runsStatusFilter', this.filters.status);
+        set('runsEntryModeFilter', this.filters.entry_mode);
     }
 
     /**
@@ -1216,6 +1219,10 @@ class ResultsUI {
         const params = new Set();
         (this.plotRuns || []).forEach((run) => {
             if (run && run.params && typeof run.params === 'object') Object.keys(run.params).forEach(k => params.add(k));
+            if (run && run.entry_mode) params.add('ENTRY_MODE');
+            if (run && run.entry_window_start) params.add('ENTRY_TIME_START');
+            if (run && run.entry_window_end) params.add('ENTRY_TIME_END');
+            if (run && run.entry_window_minutes != null) params.add('ENTRY_WINDOW_MINUTES');
         });
         const metrics = metricCatalog.metrics;
 

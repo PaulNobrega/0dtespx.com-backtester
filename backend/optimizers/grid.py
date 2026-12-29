@@ -38,10 +38,41 @@ def expand_range(name: str, spec: Any) -> list[Any]:
         raise ValueError(
             f"Sweep range for {name} needs both min and max (missing {', '.join(missing)}), or a values list."
         )
+    # Time-range expansion (e.g. {"min": "09:45", "max": "10:15", "increment": 5})
+    if isinstance(spec.get("min"), str) or isinstance(spec.get("max"), str):
+        from ..param_catalog import TIME_PARAMS
+        from ..signals.schedule import format_clock, parse_clock_time
+
+        if name in TIME_PARAMS:
+            lo_m = parse_clock_time(spec["min"])
+            hi_m = parse_clock_time(spec["max"])
+            if lo_m is None or hi_m is None:
+                raise ValueError(
+                    f"Sweep range for {name} must use valid session times (09:31-15:59 ET) for min and max."
+                )
+            raw_step = spec.get("increment") if spec.get("increment") is not None else spec.get("step", 1)
+            try:
+                step_f = float(raw_step)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Sweep increment for {name} must be a positive whole number of minutes.") from exc
+            if not math.isfinite(step_f) or step_f <= 0 or step_f != int(step_f):
+                raise ValueError(f"Sweep increment for {name} must be a positive whole number of minutes.")
+            step_m = int(step_f)
+            if lo_m > hi_m:
+                raise ValueError(f"Sweep range for {name} has min {spec['min']} greater than max {spec['max']}.")
+            count = (hi_m - lo_m) // step_m + 1
+            if count > MAX_VALUES_PER_PARAM:
+                raise ValueError(
+                    f"Sweep range for {name} expands to {count} values; at most {MAX_VALUES_PER_PARAM}. "
+                    f"Use a larger increment."
+                )
+            return [format_clock(lo_m + i * step_m) for i in range(count)]
+
     try:
         lo = float(spec["min"])
         hi = float(spec["max"])
-        step = float(spec.get("increment") if spec.get("increment") is not None else 1)
+        raw_step = spec.get("increment") if spec.get("increment") is not None else spec.get("step")
+        step = float(raw_step if raw_step is not None else 1)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"Sweep range for {name} must use numbers for min, max and increment.") from exc
     if not all(math.isfinite(v) for v in (lo, hi, step)):

@@ -106,16 +106,16 @@ WHISPERTRADES_PARAMS: dict[str, dict[str, Any]] = {
         ],
     },
     "ENTRY_TIME_START": {
-        "label": "Earliest Entry Time",
+        "label": "Earliest Entry Window Time",
         "param_type": "string",
         "default": "09:31",
         "category": "whispertrades",
         "group": "entry",
         "section": "Entry Timing",
         "description": (
-            "Earliest entry time, ET: HH:MM (24-hour) or h:mm AM/PM; WhisperTrades' "
-            "suffix-less 01:00-03:59 are afternoon times. Must be 09:31-15:59 (09:30 "
-            "is read as 09:31, with a validation warning) and before the latest entry time."
+            "Earliest entry window start time, ET: HH:MM (24-hour) or h:mm AM/PM; WhisperTrades' "
+            "suffix-less 01:00-03:59 are afternoon times. Must be 09:31-15:59 ET (09:30 "
+            "is read as 09:31, with a validation warning); window end must be <= 16:00 ET."
         ),
     },
     "ENTRY_TIME_END": {
@@ -129,6 +129,71 @@ WHISPERTRADES_PARAMS: dict[str, dict[str, Any]] = {
             "End of the entry window, ET (same formats as the earliest time), at most "
             "15:59. Exclusive: entries may open up to but not including this minute, so "
             "WhisperTrades' inclusive 'Latest Time of Day' 15:00 is 15:01 here."
+        ),
+    },
+    "ENTRY_MODE": {
+        "label": "Entry Timing Mode",
+        "param_type": "select",
+        "default": "exact",
+        "options": ["exact", "window"],
+        "category": "whispertrades",
+        "group": "entry",
+        "section": "Entry Timing",
+        "description": (
+            "exact: enter at a single entry time (legacy single-timestamp). "
+            "window: scan an entry window (window start to end or duration) at "
+            "scan_interval_minutes until conditions are met."
+        ),
+    },
+    "ENTRY_WINDOW_MINUTES": {
+        "label": "Entry Window Duration (min)",
+        "param_type": "number",
+        "default": None,
+        "min_value": 1,
+        "max_value": 389,
+        "step": 1,
+        "category": "whispertrades",
+        "group": "entry",
+        "section": "Entry Timing",
+        "description": (
+            "Duration of the entry window in minutes starting at Earliest Entry Window Time "
+            "(alternative to ENTRY_TIME_END when ENTRY_MODE is 'window'). "
+            "End time must stay at or before 16:00 EST (exclusive)."
+        ),
+        "sweep_min": 5,
+        "sweep_max": 60,
+        "sweep_step": 5,
+    },
+    "SCAN_INTERVAL_MINUTES": {
+        "label": "Entry Scan Interval (min)",
+        "param_type": "number",
+        "default": None,
+        "min_value": 1,
+        "max_value": 60,
+        "step": 1,
+        "category": "whispertrades",
+        "group": "entry",
+        "section": "Entry Timing",
+        "description": (
+            "Minutes between entry condition checks within the entry window starting from "
+            "Earliest Entry Window Time (e.g., 1 = every minute, 5 = every 5 minutes). "
+            "Distinct from the outer sweep increment. Window duration must be at least this interval."
+        ),
+        "sweep_min": 1,
+        "sweep_max": 15,
+        "sweep_step": 1,
+    },
+    "CONDITION_POLICY": {
+        "label": "Condition Policy",
+        "param_type": "select",
+        "default": "first_match",
+        "options": ["first_match"],
+        "category": "whispertrades",
+        "group": "entry",
+        "section": "Entry Timing",
+        "description": (
+            "How the strategy acts when entry conditions are evaluated across a window. "
+            "first_match opens on the first scan point where all conditions pass."
         ),
     },
     "MAX_DAILY_TRADES": {
@@ -2965,6 +3030,8 @@ _NUMBER_UNITS: dict[str, str] = {
     "ARM_PCT": "percent",
     "TRAIL_PCT": "percent",
     "ENTRY_MIN_EPOCH": "minutes",
+    "ENTRY_WINDOW_MINUTES": "minutes",
+    "SCAN_INTERVAL_MINUTES": "minutes",
     "TIME_STOP_MINUTES": "minutes",
     "SHORT_DELTA_STOP": "delta",
     "ORB_HIGH_PCT": "percent",
@@ -3052,6 +3119,8 @@ _INFORMATIONAL = {
     "SLIPPAGE_EXIT_PCT": "The platform applies its own fill model.",
     "ENTRY_MIN_EPOCH": "Deprecated and dropped from definitions.",
     "DTE_MAX": "Every leg is a same-day (0DTE) option, which any maximum allows.",
+    "ENTRY_MODE": "Selects exact vs window entry timing; effective behaviour is driven by the window bounds and SCAN_INTERVAL_MINUTES.",
+    "CONDITION_POLICY": "Policy for window entries (only first_match is currently supported).",
 }
 
 #: Unsupported features: reason, optional on/off switch, and each parameter's
@@ -3216,6 +3285,12 @@ def percent_to_fraction(value: Any) -> float:
 #: Accepted aliases for catalog parameter names (legacy import/sample files).
 _PARAM_ALIASES = {
     "ENTRY_TIME": "ENTRY_TIME_START",
+    "entry_mode": "ENTRY_MODE",
+    "window_start": "ENTRY_TIME_START",
+    "window_end": "ENTRY_TIME_END",
+    "window_minutes": "ENTRY_WINDOW_MINUTES",
+    "scan_interval_minutes": "SCAN_INTERVAL_MINUTES",
+    "condition_policy": "CONDITION_POLICY",
     "PROFIT_TARGET_DOLLARS": "PROFIT_TARGET_PCT",
     "SHORT_PUT_PREMIUM_MIN": "PREMIUM_MIN",
     "SHORT_PUT_PREMIUM_MAX": "PREMIUM_MAX",

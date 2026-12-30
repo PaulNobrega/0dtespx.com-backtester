@@ -483,6 +483,91 @@ def test_own_batch_without_a_task_is_an_orphan(db):
     assert manager.recover_orphans() == [batch]
 
 
+# ---------------------------------------------------------------------------
+# Resuming a sweep a server stop interrupted
+# ---------------------------------------------------------------------------
+
+
+def _interrupted(db, manager, uuid, name="interrupted", total=6):
+    """A batch as a server stop leaves it: cancelled, flagged, a stored spec."""
+    import json
+
+    values = [round(0.1 + 0.02 * i, 2) for i in range(total)]
+    batch = make_batch(db, [uuid], name=name, total=total)
+    stored = SweepSpec(strategy_ids=[uuid], sweep_mode="grid", objectives=MAX,
+                       grid_params={"SHORT_PUT_DELTA": {"values": values}})
+    db.conn.execute("UPDATE sweep_batches SET request_json = ? WHERE id = ?",
+                    (json.dumps(stored.resolved().to_json()), batch))
+    db.conn.commit()
+    db.update_sweep_batch_status(batch, "running")
+    db.set_batch_progress(batch, total=total, completed=2, skipped=1)
+    db.update_sweep_batch_status(batch, "cancelled")
+    manager.mark_interrupted(batch, "orphan")
+    return batch
+
+
+@pytest.mark.asyncio
+async def test_a_resume_runs_the_remaining_candidates_from_cache(db):
+    uuid = make_strategy(db)
+    platform = ParamPlatform()
+    manager = make_manager(db, platform)
+    batch = _interrupted(db, manager, uuid)
+
+    assert await manager.control_sweep(batch, "restart") == "queued"
+    await asyncio.wait_for(manager.active_sweeps[batch], 10)
+
+    # 3 were already served; the resume evaluated the other 3 and billed only them,
+    # while the batch's counters keep counting the ones that were stored.
+    row = db.get_sweep_batch(batch)
+    assert row["status"] == "completed"
+    assert (row["completed_count"], row["skipped_count"], row["failed_count"]) == (5, 1, 0)
+    assert row["total_combinations"] == 6 and platform.calls == 3
+    assert row["interrupt_reason"] is None       # it runs again by choice
+    # Only the 3 it ran itself are membership rows: the 3 "already served" are
+    # the fixture's stored counts, not stored runs.
+    assert db.conn.execute("SELECT COUNT(*) FROM batch_runs WHERE batch_id = ?", (batch,)).fetchone()[0] == 3
+
+
+@pytest.mark.asyncio
+async def test_a_resume_keeps_the_original_start_time(db):
+    uuid = make_strategy(db)
+    manager = make_manager(db, ParamPlatform())
+    batch = _interrupted(db, manager, uuid)
+    started = db.get_sweep_batch(batch)["started_at"]
+    assert started
+    await manager.control_sweep(batch, "restart")
+    await asyncio.wait_for(manager.active_sweeps[batch], 10)
+    assert db.get_sweep_batch(batch)["started_at"] == started
+
+
+@pytest.mark.asyncio
+async def test_only_an_interrupted_sweep_can_be_resumed(db):
+    uuid = make_strategy(db)
+    manager = make_manager(db, ParamPlatform())
+    plain_cancelled = make_batch(db, [uuid], name="cancelled by hand")
+    db.update_sweep_batch_status(plain_cancelled, "cancelled")
+    completed = make_batch(db, [uuid], name="done")
+    await asyncio.wait_for(manager.start_sweep(completed, spec(uuid)), 10)
+
+    with pytest.raises(SweepControlError) as not_interrupted:
+        await manager.resume_sweep(plain_cancelled)
+    assert not_interrupted.value.status_code == 409 and "interrupted" in not_interrupted.value.detail
+    with pytest.raises(SweepControlError) as done:
+        await manager.control_sweep(completed, "restart")
+    assert done.value.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_a_resume_fails_when_its_strategies_are_gone(db):
+    uuid = make_strategy(db)
+    manager = make_manager(db, ParamPlatform())
+    batch = _interrupted(db, manager, uuid)
+    db.delete_strategy(uuid)
+    with pytest.raises(SweepControlError) as gone:
+        await manager.control_sweep(batch, "restart")
+    assert gone.value.status_code == 422 and "does not exist" in gone.value.detail
+
+
 @pytest.mark.asyncio
 async def test_a_second_process_leaves_a_live_sweep_alone_and_can_cancel_it(db, tmp_path):
     gate = asyncio.Event()

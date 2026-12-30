@@ -1701,6 +1701,42 @@ def test_pause_all_leaves_queued_sweeps_and_bulk_buttons_follow_the_queue(ui, se
     assert ui.posted(f"/api/sweeps/{queued}/control") == [] and ui.posted(f"/api/sweeps/{running}/control") == []
 
 
+def test_an_interrupted_sweep_offers_a_resume(ui, seed):
+    """A sweep the server stopped (not one cancelled by a person) has a Resume
+    button, notes what it reuses, and Restart targets exactly those sweeps."""
+    ui.load()
+    strategy = seed.strategy("SHORT_PUT_DELTA")
+    request = {  # what POST /api/sweeps stores, so the restart has a plan
+        "strategy_ids": [strategy["id"]], "sweep_mode": "grid",
+        "objectives": [{"metric": "total_pnl", "direction": "maximize"}],
+        "grid_params": {"SHORT_PUT_DELTA": {"values": [0.1, 0.2]}},
+    }
+    interrupted = seed.sweep(status="cancelled", total=2, completed=1, name="crashed",
+                             strategy_ids=[strategy["id"]], request=request,
+                             interrupt_reason="shutdown",
+                             error_message="Stopped because the server shut down; resume the sweep to continue it.")
+    plain = seed.sweep(status="cancelled", total=4, name="cancelled by hand",
+                       error_message="Cancelled.")
+    ui.page.evaluate("queueUI.loadSweeps()")
+    ui.page.wait_for_selector(f"#sweepList [data-batch='{interrupted}']")
+    assert card_buttons(ui, interrupted) == ["restart", "runs", "delete"]
+    assert "Resume" in ui.page.inner_text(f"#sweepList [data-batch='{interrupted}']")
+    assert "1 of 2 candidates are already stored" in ui.page.inner_text(
+        f"#sweepList [data-batch='{interrupted}']")
+    assert "restart" not in card_buttons(ui, plain)
+    # An older batch the flag predates: its message says the server shut it down.
+    legacy = seed.sweep(status="cancelled", total=4, name="old crash",
+                        error_message="Stopped because the server shut down. Results so far are kept; resume it.")
+    ui.page.evaluate("queueUI.loadSweeps()")
+    ui.page.wait_for_selector(f"#sweepList [data-batch='{legacy}']")
+    assert card_buttons(ui, legacy) == ["restart", "runs", "delete"]
+    assert sorted(ui.page.evaluate("queueUI.bulkTargets('restart').map(s => s.id)")) == sorted(
+        [interrupted, legacy])
+    assert ui.page.is_enabled("#resumeInterruptedBtn")
+    ui.page.click(f"#sweepList [data-batch='{interrupted}'] button[data-action=restart]")
+    assert ui.posted(f"/api/sweeps/{interrupted}/control") == [{"action": "restart"}]
+
+
 def test_health_chip_follows_the_socket_back_after_an_outage(ui):
     """A lost /ws re-checks health (outage shown at once) and a reconnect re-checks
     again, so the chip never contradicts a page that loads normally."""

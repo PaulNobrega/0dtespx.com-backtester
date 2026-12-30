@@ -3205,6 +3205,16 @@ a.btn:visited {
     font-size: 0.82rem;
 }
 
+/* A sweep the server stopped mid-run: why a Resume is offered, what it reuses. */
+.sweep-resume-note {
+    margin: 0.25rem 0 0;
+    padding: 0.35rem 0.6rem;
+    border-left: 3px solid var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent-strong);
+    font-size: 0.82rem;
+}
+
 /* Alert dialog: the OK button sits in a footer outside the scrolling body. */
 .modal-footer {
     display: flex;

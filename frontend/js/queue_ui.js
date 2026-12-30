@@ -29,6 +29,8 @@ class QueueUI {
     async init() {
         document.getElementById('pauseBtn').addEventListener('click', () => this.controlAllSweeps('pause'));
         document.getElementById('resumeBtn').addEventListener('click', () => this.controlAllSweeps('resume'));
+        document.getElementById('resumeInterruptedBtn')
+            .addEventListener('click', () => this.controlAllSweeps('restart'));
         document.getElementById('cancelBtn').addEventListener('click', () => this.controlAllSweeps('cancel'));
         const deleteAllBtn = document.getElementById('deleteAllSweepsBtn');
         if (deleteAllBtn) deleteAllBtn.addEventListener('click', () => this.deleteAllCompleted());
@@ -44,7 +46,9 @@ class QueueUI {
             // The card a person acted on is kept in full view inside the list
             // (Results scrolls the page; coming back finds the card there).
             if (['runs', 'pareto', 'errors'].includes(action)) this.revealCard(id);
-            if (action === 'pause' || action === 'resume' || action === 'cancel') this.controlSweep(id, action);
+            if (action === 'pause' || action === 'resume' || action === 'cancel' || action === 'restart') {
+                this.controlSweep(id, action);
+            }
             else if (action === 'errors') this.showErrors(id);
             else if (action === 'delete') this.deleteSweep(id);
             else if (action === 'runs') this.showInResults(id, {});
@@ -166,6 +170,18 @@ class QueueUI {
         const failed = pick(p.failed, sweep.failed_count);
         const total = pick(p.total, sweep.total_combinations);
         return { completed, skipped, failed, total, done: completed + skipped + failed };
+    }
+
+    /**
+     * True when a finished sweep was stopped by the server, so the queue offers
+     * a Resume (``restart``): a batch this server closed carries
+     * ``interrupt_reason``; one an older build closed says so in its message.
+     * A sweep cancelled by a person is not one.
+     */
+    static isResumable(sweep) {
+        if (sweep.interrupt_reason) return true;
+        const message = String((sweep && sweep.error_message) || '').toLowerCase();
+        return message.includes('server shut down') || message.includes('server process running this sweep stopped');
     }
 
     /** Short card names of the modes (the builder's #sweepMode option says more). */
@@ -615,7 +631,10 @@ class QueueUI {
     }
 
     /** Pause becomes Resume (and back) on the same card: the focus follows to the new button. */
-    static FOCUS_SUCCESSOR = { pause: ['resume'], resume: ['pause'], cancel: ['runs'], delete: ['runs'] };
+    static FOCUS_SUCCESSOR = {
+        pause: ['resume'], resume: ['pause'], cancel: ['runs'], delete: ['runs'],
+        restart: ['pause'],  // a resumed sweep runs: Pause is its next control
+    };
 
     /**
      * Put the focus back after a re-render: the same control of the same
@@ -795,6 +814,16 @@ class QueueUI {
         const buttons = [];
         if (status === 'running') buttons.push(`<button class="btn btn-sm" type="button" data-action="pause" data-id="${id}">Pause</button>`);
         if (status === 'paused') buttons.push(`<button class="btn btn-sm" type="button" data-action="resume" data-id="${id}">Resume</button>`);
+        // A sweep a server stop interrupted (not one cancelled by a person):
+        // continue the same batch from where it stopped.
+        // A sweep the server stopped mid-run: flagged (this server's stops), or
+        // an older batch whose message says so. A person-cancelled sweep says
+        // nothing of the sort and is not offered.
+        const resumable = !active && QueueUI.isResumable(sweep);
+        if (resumable) {
+            buttons.push(`<button class="btn btn-sm" type="button" data-action="restart" data-id="${id}" `
+                + `title="Continue this sweep from where the server stopped: the candidates already backtested are reused from the cache">Resume</button>`);
+        }
         if (active) buttons.push(`<button class="btn btn-sm btn-danger" type="button" data-action="cancel" data-id="${id}">Cancel</button>`);
         buttons.push(`<button class="btn btn-sm" type="button" data-action="runs" data-id="${id}" title="Show this sweep's runs in Results">View runs</button>`);
         if (isPareto) buttons.push(`<button class="btn btn-sm" type="button" data-action="pareto" data-id="${id}" title="Plot this sweep's Pareto front in Results">View Pareto</button>`);
@@ -834,6 +863,8 @@ class QueueUI {
                 ${best || paretoSize ? `<p class="sweep-best">${best} ${paretoSize}</p>` : ''}
                 ${allCached ? `<p class="sweep-cached-note">Every combination was already backtested, so no new backtests ran: the ${n(c.skipped)} stored result${c.skipped === 1 ? ' is' : 's are'} reused. Tick "Overwrite existing runs" in the Sweep Builder to run them again.</p>` : ''}
                 ${sweep.error_message ? `<p class="queue-error">Sweep error: ${e(QueueUI.errorWords(sweep.error_message))}</p>` : ''}
+                ${resumable ? `<p class="sweep-resume-note">The server stopped during this sweep. Resume it to continue the same search: `
+                    + `${n(c.done)} of ${n(c.total)} candidates are already stored and are reused from the cache.</p>` : ''}
                 <div class="queue-controls">${buttons.join('')}</div>
             </article>
         `;
@@ -928,8 +959,8 @@ class QueueUI {
     }
 
     /**
-     * Pause / resume / cancel one batch. The card shows what the backend
-     * answered (409 = not possible in the current state, with its reason).
+     * Pause / resume / restart / cancel one batch. The card shows what the
+     * backend answered (409 = not possible in the current state, with its reason).
      */
     async controlSweep(batchId, action) {
         if (action === 'cancel') {
@@ -967,23 +998,30 @@ class QueueUI {
         pause: ['running'],
         resume: ['paused'],
         cancel: ACTIVE_STATUSES,
+        restart: TERMINAL_STATUSES,
     };
 
     bulkTargets(action) {
+        if (action === 'restart') return this.sweeps.filter(s => QueueUI.isResumable(s));
         const eligible = QueueUI.BULK_ELIGIBLE[action] || [];
         return this.sweeps.filter(s => eligible.includes(s.status));
     }
 
-    /** Pause / Resume / Cancel All are enabled only when a sweep is in a matching state. */
+    /** Pause / Resume / Resume Interrupted / Cancel All, enabled per matching sweep. */
     updateBulkControls() {
-        const what = { pause: 'running', resume: 'paused', cancel: 'queued, running or paused' };
-        [['pauseBtn', 'pause'], ['resumeBtn', 'resume'], ['cancelBtn', 'cancel']].forEach(([id, action]) => {
+        const what = {
+            pause: 'running', resume: 'paused', cancel: 'queued, running or paused',
+            restart: 'interrupted (stopped by the server)',
+        };
+        [['pauseBtn', 'pause'], ['resumeBtn', 'resume'], ['resumeInterruptedBtn', 'restart'],
+            ['cancelBtn', 'cancel']].forEach(([id, action]) => {
             const btn = document.getElementById(id);
             if (!btn) return;
             const n = this.bulkTargets(action).length;
             btn.disabled = n === 0;
+            const verb = action === 'restart' ? 'Resume' : action[0].toUpperCase() + action.slice(1);
             btn.title = n
-                ? `${action[0].toUpperCase()}${action.slice(1)} ${n.toLocaleString()} ${what[action]} sweep${n === 1 ? '' : 's'}`
+                ? `${verb} ${n.toLocaleString()} ${what[action]} sweep${n === 1 ? '' : 's'}`
                 : `No ${what[action]} sweeps`;
         });
         const del = document.getElementById('deleteAllSweepsBtn');
@@ -1000,13 +1038,19 @@ class QueueUI {
         const targets = this.bulkTargets(action);
 
         if (targets.length === 0) {
-            const what = { pause: 'running', resume: 'paused', cancel: 'active' }[action] || 'active';
+            const what = {
+                pause: 'running', resume: 'paused', cancel: 'active', restart: 'interrupted',
+            }[action] || 'active';
             alertModal.show('Queue', `No ${what} sweeps to ${action}.`);
             return;
         }
 
-        const verb = `${action[0].toUpperCase()}${action.slice(1)}`;
+        const verb = action === 'restart' ? 'Resume' : `${action[0].toUpperCase()}${action.slice(1)}`;
         let message = `${verb} ${targets.length.toLocaleString()} sweep${targets.length === 1 ? '' : 's'}?`;
+        if (action === 'restart') {
+            message += ' Each one continues from where the server stopped: the candidates already backtested '
+                + 'are reused from the cache, so only the remaining ones run.';
+        }
         if (action === 'pause') {
             // Only a running sweep can pause; queued ones wait their turn as they are.
             const queued = this.sweeps.filter(s => s.status === 'queued').length;

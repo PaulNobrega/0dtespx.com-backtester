@@ -237,6 +237,11 @@ class Database:
                 ("owner_token", "TEXT"),
                 ("heartbeat_at", "REAL"),
                 ("entry_window_config_json", "TEXT"),
+                # Why an interrupted sweep stopped, so the queue can offer to
+                # resume it ("shutdown" | "orphan") instead of only a restart
+                # that starts the search from scratch; when it happened.
+                ("interrupt_reason", "TEXT"),
+                ("interrupt_at", "TEXT"),
             ],
             # Definition provenance (ENTRY-9): JSON source, JSON list of
             # unsupported settings, free-text notes.
@@ -654,7 +659,14 @@ class Database:
         )
         self.conn.commit()
 
-    def update_sweep_batch_status(self, batch_id: int, status: str, error_message: Any = _UNSET) -> None:
+    def update_sweep_batch_status(
+        self,
+        batch_id: int,
+        status: str,
+        error_message: Any = _UNSET,
+        interrupt_reason: Any = _UNSET,
+        interrupt_at: Any = _UNSET,
+    ) -> None:
         """Set a batch's status and the timestamps that go with it.
 
         * ``started_at`` is set the first time the batch runs (a resume keeps it).
@@ -664,6 +676,10 @@ class Database:
         * Terminal statuses (completed/failed/cancelled) set ``completed_at``.
         * ``error_message`` is only written when passed: cancelling a failed
           or interrupted batch keeps the reason it failed.
+        * ``interrupt_reason``/``interrupt_at`` record why an interrupted sweep
+          stopped (so the queue can offer to resume it); passing it as None
+          clears the flag again, which every run that is not an interruption
+          does.
         """
         now_dt = datetime.now(timezone.utc)
         now = now_dt.isoformat()
@@ -677,6 +693,15 @@ class Database:
         if status == "running":
             sets.append("started_at = COALESCE(started_at, ?)")
             values.append(now)
+        if interrupt_reason is _UNSET:
+            # No reason given: the batch runs, pauses, or ends by a choice of
+            # its user, so it is not one the queue should offer to resume.
+            interrupt_reason = None
+        sets.append("interrupt_reason = ?")
+        values.append(interrupt_reason)
+        if interrupt_at is not _UNSET:
+            sets.append("interrupt_at = ?")
+            values.append(interrupt_at)
         if status == "paused":
             sets.append("paused_at = COALESCE(paused_at, ?)")
             values.append(now)
@@ -697,6 +722,54 @@ class Database:
         values.append(batch_id)
         self.conn.execute(f"UPDATE sweep_batches SET {', '.join(sets)} WHERE id = ?", values)
         self.conn.commit()
+
+    def restore_sweep_started_at(self, batch_id: int, started_at: str) -> None:
+        """Put a resumed sweep's original ``started_at`` back.
+
+        A run that continues a stopped sweep is not its first start, so the
+        elapsed time and rate of the whole sweep stay on one basis. Only the
+        start time is touched: ``completed_at`` keeps its new value and
+        ``paused_at``/``paused_seconds`` are untouched.
+        """
+        self.conn.execute("UPDATE sweep_batches SET started_at = ? WHERE id = ?", (started_at, batch_id))
+        self.conn.commit()
+
+    def mark_batch_interrupt(self, batch_id: int, reason: str) -> None:
+        """Record that a server stop interrupted ``batch_id`` (see ``interrupt_reason``).
+
+        Only written for a batch that does not already carry a reason, so the
+        first stop of a restarted sweep is the one kept.
+        """
+        self.conn.execute(
+            "UPDATE sweep_batches SET interrupt_reason = ?, interrupt_at = ?"
+            " WHERE id = ? AND interrupt_reason IS NULL",
+            (reason, datetime.now(timezone.utc).isoformat(), batch_id),
+        )
+        self.conn.commit()
+
+    def clear_batch_interrupt(self, batch_id: int) -> None:
+        """Forget that the batch was interrupted by a server stop.
+
+        The batch runs again by choice (the sweep was resumed), so its card is
+        no longer offered as "resume this interrupted sweep".
+        """
+        self.conn.execute(
+            "UPDATE sweep_batches SET interrupt_reason = NULL, interrupt_at = NULL WHERE id = ?", (batch_id,)
+        )
+        self.conn.commit()
+
+    def list_interrupted_batches(self, limit: Optional[int] = 50) -> list[dict[str, Any]]:
+        """Batches left cancelled by a server stop, newest first.
+
+        Only they carry an ``interrupt_reason``; a sweep cancelled by its user
+        has none, so it is not offered for a resume.
+        """
+        query = "SELECT * FROM sweep_batches WHERE interrupt_reason IS NOT NULL ORDER BY interrupt_at DESC, id DESC"
+        if limit is not None:
+            query += " LIMIT ?"
+        params: list[Any] = [] if limit is None else [limit]
+        cursor = self.conn.execute(query, params)
+        return [dict(row) for row in cursor.fetchall()]
 
     def set_batch_summary(self, batch_id: int, **fields: Any) -> None:
         """Update best_run_id / best_score / pareto_size (only the ones given)."""

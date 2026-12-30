@@ -14,6 +14,12 @@ Lifecycle
 * A sweep whose every candidate failed ends ``failed`` with a summary of the
   errors. At startup, batches left ``running``/``paused``/``queued`` by a
   previous process are marked failed/cancelled (:meth:`recover_orphans`).
+* A sweep a server stop interrupted (shutdown, crash, another process closing
+  it) is marked with that reason and offered for a resume
+  (:meth:`OptimizerManager.resume_sweep`, control action ``restart``): the same
+  batch runs again with its stored spec, seed and candidate order, so finished
+  candidates are served from cache and nothing is evaluated twice. A sweep
+  cancelled by its user is not resumeable.
 
 Caching (dedup)
 ---------------
@@ -522,24 +528,26 @@ def _stored_spec(batch: dict[str, Any]) -> Optional[SweepSpec]:
 
 
 def rerun_advice(spec: Optional[SweepSpec]) -> str:
-    """How running an interrupted sweep again finishes it (the end of its error message).
+    """How continuing an interrupted sweep finishes it (the end of its error message).
 
-    A grid re-run evaluates the same candidates, so the finished ones come
-    from the cache. optuna, genetic and pareto choose their candidates as
-    they run: only the same settings and the same seed repeat the search (a
-    new seed, the form's default, starts another search that reuses only the
-    candidates it happens to pick again).
+    A resume (:meth:`OptimizerManager.resume_sweep`) re-plans the stored spec,
+    so the seed it stored is the one the search continues with. A grid
+    re-evaluates the same candidates, so the finished ones come from the cache;
+    optuna, genetic and pareto keep their settings and seed, so the search
+    continues where it stopped (a fresh sweep with a new seed starts another
+    search, which reuses only the candidates it happens to pick again).
     """
     mode = spec.sweep_mode if spec is not None else None
     if mode in ("optuna", "pareto", "genetic"):
         params = (spec.genetic_params if mode == "genetic" else spec.optuna_params) or {}
         if params.get("seed") is not None:
             return (
-                f"run it again with the same settings and seed {params['seed']} to continue the same search "
-                "(finished candidates are served from cache; another seed starts a new search, which reuses "
-                "only the candidates it happens to pick again)."
+                f"resume it to continue the same search with seed {params['seed']} "
+                "(or run the sweep again with the same settings); finished candidates are served from cache. "
+                "Another seed starts a new search, which reuses only the candidates it happens to pick again."
             )
-    return "run the sweep again to finish it (finished candidates are served from cache)."
+    return ("resume it to finish it (or run the sweep again); "
+            "finished candidates are served from cache.")
 
 
 def fold_same_backtest(name: str, values: list[Any]) -> tuple[list[Any], list[tuple[Any, Any]]]:
@@ -604,6 +612,10 @@ class _Control:
         #: Why the sweep is being cancelled when it is not the user's choice
         #: (server shutdown); recorded as the batch's error_message.
         self.reason: Optional[str] = None
+        #: Why the batch is interrupted (``shutdown`` / ``orphan``) when the
+        #: stop came from a server, so the batch is offered for a resume; None
+        #: for a cancel the user chose.
+        self.interrupt_reason: Optional[str] = None
         #: The resolved spec the sweep runs (seeds included), once it started.
         self.spec: Optional[SweepSpec] = None
 
@@ -636,6 +648,13 @@ def _loop_time() -> float:
         return asyncio.get_running_loop().time()
     except RuntimeError:
         return time.monotonic()
+
+
+def interrupt_stamp() -> str:
+    """When an interrupted sweep was closed (ISO UTC, like the other batch columns)."""
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).isoformat()
 
 
 class _StrategyClock:
@@ -959,7 +978,8 @@ class _SweepRun:
     """Mutable state of one executing sweep (counters, cache memo, best run)."""
 
     def __init__(self, manager: "OptimizerManager", batch_id: int, plan: SweepPlan, api_client,
-                 data_source: str, control: _Control):
+                 data_source: str, control: _Control, done: Optional[dict[str, int]] = None,
+                 total_batch: Optional[int] = None):
         self.manager = manager
         self.db = manager.db
         self.batch_id = batch_id
@@ -970,6 +990,16 @@ class _SweepRun:
         self.data_source = data_source
         self.control = control
         self.total = plan.total_budget
+        #: Candidates the batch already served before this run, by kind (a
+        #: resume): its own counters start from these, so progress is the
+        #: batch's, not this run's.
+        stored = dict(done or {})
+        self.done_completed = int(stored.get("completed", 0))
+        self.done_skipped = int(stored.get("skipped", 0))
+        self.done_failed = int(stored.get("failed", 0))
+        self.done = self.done_completed + self.done_skipped + self.done_failed
+        #: The whole batch's candidate count, as the card shows it.
+        self.total_batch = int(total_batch if total_batch is not None else plan.total_budget)
         self.completed = 0
         self.skipped = 0
         self.failed = 0
@@ -1000,15 +1030,23 @@ class _SweepRun:
 
     @property
     def processed(self) -> int:
-        return self.completed + self.skipped + self.failed
+        """Candidates the batch has served in total, the stored ones included."""
+        return self.done + self.completed + self.skipped + self.failed
 
     def progress(self) -> None:
+        # A resume continues the batch's own counters: the candidates it served
+        # before this run (done_*) stay counted while its own add to them.
         self.db.set_batch_progress(
-            self.batch_id, total=self.total, completed=self.completed, skipped=self.skipped, failed=self.failed
+            self.batch_id, total=self.total_batch,
+            completed=self.done_completed + self.completed,
+            skipped=self.done_skipped + self.skipped,
+            failed=self.done_failed + self.failed,
         )
         self.manager._emit({
-            "type": "sweep_progress", "batch_id": self.batch_id, "total": self.total,
-            "completed": self.completed, "skipped": self.skipped, "failed": self.failed,
+            "type": "sweep_progress", "batch_id": self.batch_id, "total": self.total_batch,
+            "completed": self.done_completed + self.completed,
+            "skipped": self.done_skipped + self.skipped,
+            "failed": self.done_failed + self.failed,
         })
 
     # -- best / pareto bookkeeping ----------------------------------------
@@ -1953,14 +1991,59 @@ class OptimizerManager:
 
     # -- running ----------------------------------------------------------
 
-    def start_sweep(self, batch_id: int, spec: SweepSpec) -> asyncio.Task:
-        """Queue a sweep as a background task (held in :attr:`active_sweeps`)."""
+    def start_sweep(
+        self,
+        batch_id: int,
+        spec: SweepSpec,
+        stored: Optional[dict[str, int]] = None,
+    ) -> asyncio.Task:
+        """Queue a sweep as a background task (held in :attr:`active_sweeps`).
+
+        ``stored`` resumes an interrupted sweep: ``completed``/``skipped``/
+        ``failed`` are the candidates the batch already served. Its plan is
+        scaled back by their number, so the remaining budget runs and every
+        finished candidate is reused from the cache (a plain restart would
+        re-bill them), while its progress keeps counting them.
+        """
         self._controls[batch_id] = _Control()
+        self._mark_running(batch_id)
+        # Active now, before the task runs, and without an event: a resume's
+        # caller reads this status back and the heartbeat must not mistake the
+        # batch for one another process closed. ``execute`` emits the real
+        # ``running`` transition when it starts.
+        self.db.update_sweep_batch_status(batch_id, "queued")
         self._claim(batch_id)
-        task = asyncio.create_task(self.execute(batch_id, spec), name=f"sweep-{batch_id}")
+        task = asyncio.create_task(self.execute(batch_id, spec, stored=stored), name=f"sweep-{batch_id}")
         self.active_sweeps[batch_id] = task
         task.add_done_callback(lambda t, b=batch_id: self._task_done(b, t))
         return task
+
+    def _mark_running(self, batch_id: int) -> None:
+        """A batch runs again by choice: clear any "interrupted" flag.
+
+        The sweep lock, the control state and the heartbeat all belong to this
+        start, so a batch that runs now is no longer one the queue should offer
+        to resume.
+        """
+        clear = getattr(self.db, "clear_batch_interrupt", None)
+        if callable(clear):
+            with contextlib.suppress(Exception):
+                clear(batch_id)
+
+    def mark_interrupted(self, batch_id: int, reason: str) -> None:
+        """Record that a server stop interrupted ``batch_id``, so it can resume.
+
+        Called by the shutdown and by :meth:`recover_orphans` before the batch is
+        closed: "the server stopped" is the one reason a resume is a plain
+        continuation, since the finished candidates are already stored.
+        """
+        mark = getattr(self.db, "mark_batch_interrupt", None)
+        if not callable(mark):
+            return
+        try:
+            mark(batch_id, reason)
+        except Exception:
+            logger.exception("Could not record how sweep %s was interrupted", batch_id)
 
     def _task_done(self, batch_id: int, task: asyncio.Task) -> None:
         if self.active_sweeps.get(batch_id) is task:
@@ -2006,8 +2089,15 @@ class OptimizerManager:
         )
         await self.execute(batch_id, spec)
 
-    async def execute(self, batch_id: int, spec: SweepSpec) -> None:
-        """Wait for the sweep lock, run every strategy's search, record the outcome."""
+    async def execute(self, batch_id: int, spec: SweepSpec,
+                      stored: Optional[dict[str, int]] = None) -> None:
+        """Wait for the sweep lock, run every strategy's search, record the outcome.
+
+        ``stored`` (``completed``/``skipped``/``failed``) are the candidates the
+        batch already served, for a resumed sweep: each strategy's budget is
+        scaled back by their number, so the remaining plan runs and the stored
+        results are reused.
+        """
         control = self._controls.setdefault(batch_id, _Control())
         lock = self._run_lock
         acquired = False
@@ -2026,6 +2116,8 @@ class OptimizerManager:
             try:
                 # Re-plan at run time: a strategy may have been edited while queued.
                 plan = self.plan_sweep(spec.resolved())
+                if stored:
+                    plan = self._shrink_plan(plan, sum(int(v) for v in stored.values()))
             except (SweepValidationError, ValueError) as exc:
                 self._finish(batch_id, "failed", run, error=f"The sweep cannot run: {exc}")
                 return
@@ -2040,7 +2132,9 @@ class OptimizerManager:
             if callable(set_source):
                 set_source(batch_id, data_source)
 
-            run = _SweepRun(self, batch_id, plan, api_client, data_source, control)
+            served = sum(int(v) for v in (stored or {}).values())
+            run = _SweepRun(self, batch_id, plan, api_client, data_source, control,
+                            done=stored or None, total_batch=plan.total_budget + served)
             run.progress()
             await self._run_strategies(run)
 
@@ -2051,7 +2145,11 @@ class OptimizerManager:
             else:
                 self._finish(batch_id, "completed", run)
         except asyncio.CancelledError:
-            self._finish(batch_id, "cancelled", run, error=control.reason)
+            # A server stop (shutdown, orphan recovery, another process closing
+            # it) marked the batch resumeable before cancelling the task; a
+            # user cancel leaves the flag clear.
+            self._finish(batch_id, "cancelled", run, error=control.reason,
+                         interrupt_reason=control.interrupt_reason)
             raise
         except Exception as exc:
             logger.exception("Sweep %s failed", batch_id)
@@ -2139,23 +2237,42 @@ class OptimizerManager:
             cancel_event=run.control.cancel,
         )
 
-    def _finish(self, batch_id: int, status: str, run: Optional[_SweepRun], error: Optional[str] = None) -> None:
-        """Terminal status plus final counts and best/Pareto summary."""
+    def _finish(
+        self,
+        batch_id: int,
+        status: str,
+        run: Optional[_SweepRun],
+        error: Optional[str] = None,
+        interrupt_reason: Optional[str] = None,
+    ) -> None:
+        """Terminal status plus final counts and best/Pareto summary.
+
+        ``interrupt_reason`` ("shutdown" / "orphan") marks the batch as
+        interrupted by a server stop, so the queue can offer to resume it
+        instead of only a restart that begins the search again. It is kept only
+        together with ``cancelled``: a batch that reached any other terminal
+        status (or was resumed) closes by choice, so the flag is cleared.
+        """
         current = self.db.get_sweep_batch(batch_id)
         if current is None:
             return  # deleted meanwhile
         if run is not None:
-            total = run.processed if status == "completed" else run.total
-            self.db.set_batch_progress(batch_id, total=total, completed=run.completed,
-                                       skipped=run.skipped, failed=run.failed)
+            # The batch's own totals: the resume adds its counters to the ones
+            # the interrupted run had stored, so nothing is lost.
+            self.db.set_batch_progress(batch_id, total=run.total_batch,
+                                       completed=run.done_completed + run.completed,
+                                       skipped=run.done_skipped + run.skipped,
+                                       failed=run.done_failed + run.failed)
         try:
             self.refresh_summary(batch_id)
         except Exception:
             logger.exception("Could not summarise sweep %s", batch_id)
-        if error is not None:
-            self._set_status(batch_id, status, error_message=error)
-        else:
-            self._set_status(batch_id, status)
+        # A terminal status without an interrupt reason (completed, failed,
+        # cancelled by its user) closes the sweep by choice: the flag is
+        # cleared, so the card no longer offers a resume.
+        self._set_status(batch_id, status, error_message=error,
+                         interrupt_reason=interrupt_reason,
+                         interrupt_at=interrupt_stamp() if interrupt_reason else None)
 
     # -- summaries --------------------------------------------------------
 
@@ -2207,15 +2324,17 @@ class OptimizerManager:
         return batch
 
     async def control_sweep(self, batch_id: int, action: str) -> str:
-        """Apply pause/resume/cancel; returns the new status."""
+        """Apply pause/resume/cancel/restart; returns the new status."""
         if action == "pause":
             await self.pause_sweep(batch_id)
         elif action == "resume":
             await self.resume_sweep(batch_id)
         elif action == "cancel":
             await self.cancel_sweep(batch_id)
+        elif action == "restart":
+            await self.resume_sweep(batch_id, restart=True)
         else:
-            raise SweepControlError(422, f"Unknown action {action!r}; use pause, resume or cancel.")
+            raise SweepControlError(422, f"Unknown action {action!r}; use pause, resume, restart or cancel.")
         return self._batch_or_404(batch_id)["status"]
 
     async def pause_sweep(self, batch_id: int) -> None:
@@ -2229,15 +2348,100 @@ class OptimizerManager:
         control.pause()
         self._set_status(batch_id, "paused")
 
-    async def resume_sweep(self, batch_id: int) -> None:
+    async def resume_sweep(self, batch_id: int, restart: bool = False) -> None:
+        """Resume a sweep: a paused one now, an interrupted one from where it stopped.
+
+        * paused: the running task continues (its control is resumed).
+        * interrupted (``cancelled`` with ``interrupt_reason``): the batch runs
+          again with the spec stored on it, its seed and candidate order intact,
+          so every candidate already backtested is served from cache
+          (:func:`rerun_advice`). It keeps its id, its counters, its best run
+          and its Pareto front. A batch still ``running``/``queued`` belongs to a
+          live process; only a stale one (:meth:`recover_orphans`) is closed
+          first, so 409 here.
+        """
         batch = self._batch_or_404(batch_id)
-        if batch["status"] != "paused":
-            raise SweepControlError(409, f"Only a paused sweep can be resumed; this one is {batch['status']}.")
-        control = self._controls.get(batch_id)
-        if control is None or not self.is_active(batch_id):
-            raise SweepControlError(409, "This sweep is not running in this server process; cancel it instead.")
-        self._set_status(batch_id, "running")
-        control.resume()
+        status = batch["status"]
+        if status == "paused":
+            control = self._controls.get(batch_id)
+            if control is None or not self.is_active(batch_id):
+                raise SweepControlError(409, "This sweep is not running in this server process; cancel it instead.")
+            self._set_status(batch_id, "running")
+            control.resume()
+            return
+        if status in ACTIVE_STATUSES:
+            raise SweepControlError(409, f"Cannot resume a sweep that is {status}; cancel it first.")
+        if not restart and batch.get("interrupt_reason") is None:
+            raise SweepControlError(
+                409, f"Only a paused sweep or one interrupted by a server stop can be resumed; this one is {status}.")
+        self._resume(batch_id, batch)
+
+    @staticmethod
+    def _shrink_plan(plan: SweepPlan, already_done: int) -> SweepPlan:
+        """``plan`` scaled back by ``already_done`` candidates, for a resume.
+
+        An interrupted sweep had ``already_done`` candidates served of its total
+        budget. Each strategy gives up its share, largest remainder first, so
+        the re-run's plan plus what is stored covers the original budget; the
+        seed and candidate order are untouched, hence the stored candidates are
+        served from cache. A strategy left with no budget keeps its (empty) plan,
+        as before its budget shrank to 0.
+        """
+        total = plan.total_budget
+        if total <= 0 or already_done <= 0:
+            return plan
+        already_done = min(already_done, total)
+        if already_done == total:
+            return SweepPlan(spec=plan.spec, strategies=[], notes=list(plan.notes))
+        exact = [already_done * entry.budget / total for entry in plan.strategies]
+        take = [int(value) for value in exact]
+        left = already_done - sum(take)
+        if left > 0:
+            order = sorted(range(len(plan.strategies)),
+                           key=lambda i: (exact[i] - take[i], -plan.strategies[i].budget), reverse=True)
+            for i in order[:left]:
+                take[i] += 1
+        strategies = [StrategyPlan(
+            strategy_uuid=entry.strategy_uuid, strategy_id=entry.strategy_id, name=entry.name,
+            signal_type=entry.signal_type, base_params=dict(entry.base_params),
+            space=entry.space, budget=max(0, entry.budget - give),
+            optimizer_params=dict(entry.optimizer_params),
+        ) for entry, give in zip(plan.strategies, take)]
+        notes = list(plan.notes)
+        if sum(entry.budget for entry in strategies) != total - already_done:  # pragma: no cover - guard
+            logger.warning("Resume plan budget mismatch: %d planned of %d left",
+                           sum(entry.budget for entry in strategies), total - already_done)
+        return SweepPlan(spec=plan.spec, strategies=strategies, notes=notes)
+
+    def _resume(self, batch_id: int, batch: dict[str, Any]) -> None:
+        """(Re)run ``batch_id`` with the spec stored on it, as a continuation."""
+        spec = _stored_spec(batch)
+        if spec is None:
+            raise SweepControlError(409, "This sweep has no stored settings; start it again from the Sweep Builder.")
+        # Re-plan now: a strategy edited or deleted since the stop must change the
+        # plan (and a deleted one fail the launch), as a fresh sweep would.
+        try:
+            plan = self.plan_sweep(spec.resolved())
+        except SweepValidationError as exc:
+            raise SweepControlError(422, "; ".join(msg for _loc, msg in exc.problems)) from exc
+        if self.is_active(batch_id) or batch_id in self._controls:
+            raise SweepControlError(409, "This sweep is already running in this server process; cancel it instead.")
+        client = self.api_client_factory() if self.api_client_factory else None
+        if client is None:
+            raise SweepControlError(401, "Not logged in to the backtest platform. Log in before resuming this sweep.")
+        stored = {key: int(batch.get(f"{key}_count") or 0) for key in ("completed", "skipped", "failed")}
+        logger.info("Resuming sweep %s: %d candidates planned, %d already stored (served from cache)",
+                    batch_id, plan.total_budget, sum(stored.values()))
+        # start_sweep() clears the interrupt flag ("running by choice again"), so
+        # the original start time is restored after it set status 'running'.
+        started = batch.get("started_at")
+        self.start_sweep(batch_id, plan.spec, stored=stored)
+        restore = getattr(self.db, "restore_sweep_started_at", None)
+        if callable(restore) and started:
+            try:
+                restore(batch_id, started)
+            except Exception:
+                logger.exception("Could not restore the start time of sweep %s", batch_id)
 
     async def cancel_sweep(self, batch_id: int) -> None:
         """Cancel a queued, running or paused sweep promptly.
@@ -2252,6 +2456,13 @@ class OptimizerManager:
             raise SweepControlError(409, f"This sweep is already {batch['status']}; nothing to cancel.")
         control = self._controls.get(batch_id)
         if control is not None:
+            # The user chose this stop: it is not a server interruption, so the
+            # batch must not come back as resumeable.
+            control.interrupt_reason = None
+            clear = getattr(self.db, "clear_batch_interrupt", None)
+            if callable(clear):
+                with contextlib.suppress(Exception):
+                    clear(batch_id)
             control.request_cancel()
         task = self.active_sweeps.get(batch_id)
         if task is not None and not task.done() and self.is_active(batch_id):
@@ -2281,6 +2492,8 @@ class OptimizerManager:
                 control.reason = (
                     f"Stopped because the server shut down. Results so far are kept; {rerun_advice(spec)}"
                 )
+                control.interrupt_reason = "shutdown"
+                self.mark_interrupted(batch_id, "shutdown")
                 control.request_cancel()
             task.cancel()
             tasks.append(task)
@@ -2349,6 +2562,10 @@ class OptimizerManager:
                     f"Stopped: another server process sharing this database closed this sweep "
                     f"(status {status or 'deleted'})."
                 )
+                # Closed by another process: flag it while it is still marked
+                # active here, so the closing status stays resumeable.
+                control.interrupt_reason = "orphan"
+                self.mark_interrupted(batch_id, "orphan")
                 control.request_cancel()
             task = self.active_sweeps.get(batch_id)
             if task is not None and not task.done():
@@ -2449,7 +2666,9 @@ class OptimizerManager:
         become ``failed`` (interrupted) and ``queued`` become ``cancelled``;
         the message says what happened and how a re-run finishes the sweep
         (:func:`rerun_advice`: the stored seed for optuna, genetic and
-        pareto). Never restarts billed work on its own.
+        pareto). Both are marked resumeable (:meth:`mark_interrupted`), so the
+        queue offers to continue them instead of only a restart. Never
+        restarts billed work on its own.
 
         Batches of a process that was hard-killed just before this one started
         still have a fresh heartbeat, so they are only closed by a later call
@@ -2463,14 +2682,18 @@ class OptimizerManager:
             if not self._is_orphan(batch, now):
                 continue
             done = (batch.get("completed_count") or 0) + (batch.get("skipped_count") or 0) + (batch.get("failed_count") or 0)
+            reason = "Interrupted: the server process running this sweep stopped (restart or crash)"
             if batch["status"] == "queued":
                 self._set_status(batch_id, "cancelled", error_message=(
-                    "The server process stopped (restart or crash) before this sweep started; start it again."))
+                    f"{reason} before this sweep started. Results so far are kept; {rerun_advice(_stored_spec(batch))}"))
             else:
                 self._set_status(batch_id, "failed", error_message=(
-                    f"Interrupted: the server process running this sweep stopped (restart or crash) while it was "
-                    f"{batch['status']} ({done} of {batch.get('total_combinations') or '?'} candidates done). "
+                    f"{reason} while it was {batch['status']} "
+                    f"({done} of {batch.get('total_combinations') or '?'} candidates done). "
                     f"Results so far are kept; {rerun_advice(_stored_spec(batch))}"))
+            # After the status write, which clears the flag: this close is
+            # itself the interruption the batch can resume from.
+            self.mark_interrupted(batch_id, "orphan")
             try:
                 self.refresh_summary(batch_id)
             except Exception:

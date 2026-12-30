@@ -330,13 +330,23 @@ def test_the_modes_own_settings_are_still_accepted(live):
     assert live.post("/api/sweeps/plan", json=request).status_code == 200
 
 
-def test_a_time_range_asks_for_a_values_list(db):
+def test_a_time_range_expands_to_session_values(db):
+    """Entry-time scan (8eca077): a clock-time parameter sweeps by minutes.
+
+    ``09:30`` is read as ``09:31`` (the opening bell is not traded), so the
+    expanded values start there; ``increment`` is minutes.
+    """
     manager = make_manager(db, ParamPlatform())
     spec = SweepSpec(strategy_ids=[timed_strategy(db)], sweep_mode="grid", objectives=MAX,
                      grid_params={"ENTRY_TIME_START": {"min": "09:30", "max": "10:00", "increment": 15}})
+    plan = manager.plan_sweep(spec.resolved())
+    assert plan.strategies[0].space.values["ENTRY_TIME_START"] == ["09:31", "09:46"]
+    # An inverted time range is refused, not silently swapped.
+    bad = SweepSpec(strategy_ids=[timed_strategy(db)], sweep_mode="grid", objectives=MAX,
+                    grid_params={"ENTRY_TIME_START": {"min": "10:00", "max": "09:30", "increment": 15}})
     with pytest.raises(SweepValidationError) as info:
-        manager.plan_sweep(spec.resolved())
-    assert str(info.value) == "ENTRY_TIME_START is not numeric; give a values list instead of min/max."
+        manager.plan_sweep(bad.resolved())
+    assert "min" in str(info.value) and "greater than max" in str(info.value)
 
 
 # ---------------------------------------------------------------------------
@@ -390,11 +400,11 @@ def test_an_interrupted_sweep_says_how_a_rerun_continues_it(db):
     grid = orphan(db, "grid")
     assert sorted(manager.recover_orphans()) == sorted([optuna, genetic, grid])
     message = db.get_sweep_batch(optuna)["error_message"]
-    assert "run it again with the same settings and seed 1234 to continue the same search" in message
-    assert "another seed starts a new search" in message
+    assert "resume it to continue the same search with seed 1234" in message
+    assert "Another seed starts a new search" in message
     assert "seed 77" in db.get_sweep_batch(genetic)["error_message"]
     assert db.get_sweep_batch(grid)["error_message"].endswith(
-        "run the sweep again to finish it (finished candidates are served from cache).")
+        "resume it to finish it (or run the sweep again); finished candidates are served from cache.")
 
 
 @pytest.mark.asyncio

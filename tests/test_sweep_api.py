@@ -322,6 +322,43 @@ def test_control_and_delete_rules(live):
     assert live.delete(f"/api/sweeps/{batch}").status_code == 200
 
 
+def test_restart_continues_an_interrupted_sweep_through_the_api(live):
+    """POST /control {action: restart} on a sweep a server stop closed: the same
+    batch runs again, its stored candidates reused, and the queue no longer
+    offers a resume once it is running."""
+    db = live.db
+    batch = db.create_sweep_batch(
+        name="crashed", strategy_ids=[live.strategy], sweep_mode="grid",
+        objective_metric="total_pnl", objective_direction="maximize", budget_pct=100,
+        overwrite_existing=False, concurrency=1, total_combinations=3,
+        request={"strategy_ids": [live.strategy], "sweep_mode": "grid",
+                 "objectives": [{"metric": "total_pnl", "direction": "maximize"}],
+                 "grid_params": {"SHORT_PUT_DELTA": {"values": [0.1, 0.2, 0.3]}}},
+    )
+    db.update_sweep_batch_status(batch, "running")
+    db.set_batch_progress(batch, total=3, completed=1)
+    db.update_sweep_batch_status(batch, "cancelled")
+    db.mark_batch_interrupt(batch, "shutdown")
+
+    called = live.post(f"/api/sweeps/{batch}/control", json={"action": "restart"})
+    assert called.status_code == 200 and called.json() == {"success": True, "status": "queued"}
+    body = live.get(f"/api/sweeps/{batch}").json()
+    assert body["status"] in ("queued", "running", "completed")
+    assert body["interrupt_reason"] is None            # it runs again by choice
+    # The remaining candidates are only two: one of the three is already stored.
+    assert body["total_combinations"] == 3
+    # A sweep without a stored spec cannot be restarted: there is nothing to
+    # continue. (A person-cancelled sweep with one can be restarted, which is
+    # how "run it again" continues from the cache; the queue only *offers* the
+    # button for interrupted sweeps, which carry an interrupt_reason.)
+    plain = db.create_sweep_batch(name="hand cancelled", strategy_ids=[live.strategy], sweep_mode="grid",
+                                  objective_metric="total_pnl", objective_direction="maximize", budget_pct=100,
+                                  overwrite_existing=False, concurrency=1, total_combinations=3)
+    db.update_sweep_batch_status(plain, "cancelled")
+    refused = live.post(f"/api/sweeps/{plain}/control", json={"action": "restart"})
+    assert refused.status_code == 409 and "no stored settings" in refused.json()["detail"]
+
+
 def test_progress_eta_uses_the_backtest_rate_not_cache_hits(live):
     db = live.db
     batch = db.create_sweep_batch(name="p", strategy_ids=[live.strategy], sweep_mode="grid",

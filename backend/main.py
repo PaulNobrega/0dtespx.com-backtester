@@ -1382,6 +1382,8 @@ def _sweep_batch(b: dict[str, Any], window: Optional[dict[str, Any]] = None) -> 
         pareto_size=b.get("pareto_size"),
         optimizer_params=request if isinstance(request, dict) else None,
         window=SweepWindow(**window) if window else None,
+        interrupt_reason=b.get("interrupt_reason"),
+        interrupt_at=b.get("interrupt_at"),
     )
 
 
@@ -1410,12 +1412,17 @@ async def get_sweep(batch_id: int):
 
 @app.post("/api/sweeps/{batch_id}/control")
 async def control_sweep(batch_id: int, request: SweepControlRequest):
-    """Pause, resume or cancel a sweep.
+    """Pause, resume, cancel or restart a sweep.
 
     pause: running -> paused (no new candidate starts; one already on the
     platform finishes). resume: paused -> running. cancel: queued, running or
-    paused -> cancelled (in-flight platform previews are abandoned). Any other
-    transition is 409; an unknown batch 404.
+    paused -> cancelled (in-flight platform previews are abandoned). restart: a
+    sweep interrupted by a server stop (``interrupt_reason`` set, i.e. the
+    "stopped because the server shut down" ones) -> running again on the same
+    batch, with its stored spec, seed and candidate order, so the candidates
+    already backtested are served from cache (409 for any other status; 401
+    when not logged in to the platform; 422 when its stored plan no longer
+    validates). Any other transition is 409; an unknown batch 404.
     """
     try:
         status = await optimizer_manager.control_sweep(batch_id, request.action)

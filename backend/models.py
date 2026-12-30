@@ -678,6 +678,12 @@ class SweepBatch(BaseModel):
     window: Optional[SweepWindow] = None
     #: Entry window / scan interval sweep configuration metadata, when swept.
     entry_window_config: Optional[dict[str, Any]] = None
+    #: Why the sweep was interrupted by a server stop ("shutdown" | "orphan"),
+    #: so the queue can offer to resume it; None when it was not interrupted
+    #: (a sweep cancelled by its user is not resumeable).
+    interrupt_reason: Optional[str] = None
+    #: When that interruption was recorded (ISO timestamp).
+    interrupt_at: Optional[str] = None
 
     @field_validator("strategy_ids", mode="before")
     @classmethod
@@ -711,9 +717,13 @@ class SweepProgress(BaseModel):
 
 
 class SweepControlRequest(BaseModel):
-    """Control sweep execution."""
+    """Control sweep execution.
 
-    action: Literal["pause", "resume", "cancel"]
+    ``restart`` continues an interrupted sweep (``cancelled`` with
+    ``interrupt_reason``) from where it stopped, on the same batch.
+    """
+
+    action: Literal["pause", "resume", "cancel", "restart"]
 
 
 class ParetoResponse(BaseModel):

@@ -530,7 +530,7 @@ class Seed:
               sweep_mode="grid", objectives=None, strategy_ids=None, started_ago=590.0,
               ended_ago=500.0, paused_seconds=0.0, error_message=None, data_source="mock",
               concurrency=1, budget_pct=100.0, request=None, pareto_size=None,
-              best_run_id=None, best_score=None) -> int:
+              best_run_id=None, best_score=None, interrupt_reason=None) -> int:
         """A sweep batch in ``status``. Returns the batch id.
 
         ``objectives=[]`` stores none at all (a legacy batch the Pareto
@@ -567,6 +567,8 @@ class Seed:
         )
         if active:
             self.db.claim_sweep_batch(batch_id, self.FOREIGN_OWNER)
+        if interrupt_reason:
+            self.db.mark_batch_interrupt(batch_id, interrupt_reason)
         summary = {k: v for k, v in (("pareto_size", pareto_size), ("best_run_id", best_run_id),
                                      ("best_score", best_score)) if v is not None}
         if summary:

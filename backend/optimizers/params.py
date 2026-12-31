@@ -78,10 +78,13 @@ def identity_params(params: dict[str, Any]) -> dict[str, Any]:
     ``09:30`` is read as ``09:31``, ``backend.signals.schedule.clock_clamp``)
     is the same backtest as that minute, so the two share one run identity.
     Time values that are not session times are kept for validation to report.
-    The candidate's stored parameters are not changed (the definition keeps
-    the time as written, and its clamp warning).
+    Graduated schedules fold the same way: the list form ``[[60, -100],
+    [30, -200]]``, the text form ``"(60,-100),(30,-200)"`` and the canonical
+    text ``"(30,-200),(60,-100)"`` are one backtest and share one run
+    identity. The candidate's stored parameters are not changed (the definition
+    keeps the time and the schedule as written, and its warnings).
     """
-    from ..param_catalog import TIME_PARAMS
+    from ..param_catalog import TIME_PARAMS, normalise_param_value
     from ..signals.schedule import SESSION_LAST_MIN, format_clock, parse_clock_time
 
     out = canonical_params(params)
@@ -90,6 +93,10 @@ def identity_params(params: dict[str, Any]) -> dict[str, Any]:
             minute = parse_clock_time(value)
             if minute is not None:
                 out[name] = format_clock(minute)
+        elif isinstance(value, (str, list, tuple)):
+            canonical = normalise_param_value(name, value)
+            if isinstance(canonical, str) and canonical != value:
+                out[name] = canonical
 
     # Deduplicate equivalent effective entry window configs:
     # e.g., ENTRY_TIME_START="09:45" + ENTRY_WINDOW_MINUTES=5 == ENTRY_TIME_START="09:45" + ENTRY_TIME_END="09:50"

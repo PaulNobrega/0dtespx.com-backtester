@@ -58,6 +58,54 @@ def _starlark_syntax_errors(source: str) -> list[str]:
     return []
 
 
+#: Graduated schedules the generated code emits as a module constant
+#: (``GRADUATED_TP = "(30,50),(60,25)"``) and as a ``for step in [[m, fraction],
+#: ...]:`` loop. The mock reads the values back from the submitted source to
+#: shift its synthetic edge directionally; sources without one (no
+#: graduated exits) keep the exact previous behaviour.
+_GRADUATED_CONSTANT = re.compile(r'^\s*(GRADUATED_TP|GRADUATED_SL)\s*=\s*"([^"]*)"\s*$', re.MULTILINE)
+_GRADUATED_STEP = re.compile(r"\(\s*(-?[0-9]+(?:\.[0-9]+)?)\s*,\s*(-?[0-9]+(?:\.[0-9]+)?)\s*\)")
+_GRADUATED_LOOP = re.compile(r"for step in \[\[.*?\]\]:", re.MULTILINE)
+
+
+def _neutralise_graduated_constants(source: str) -> str:
+    """The source with every graduated-schedule line replaced by blanks.
+
+    The schedule appears twice in generated code: the module constant and
+    the ``for step in [[minutes, fraction], ...]`` loop that reads it. Blank
+    both, so seeding from this keeps the underlying random path the same for
+    every schedule of one strategy and the directional shift is the only
+    difference between two graduated variants (a no-op for sources without
+    graduated exits).
+    """
+    return _GRADUATED_LOOP.sub("for step in []:", _GRADUATED_CONSTANT.sub(
+        lambda m: f'{m.group(1)} = ""', source))
+
+
+def _graduated_edge_shift(source: str) -> float:
+    """Synthetic edge shift of a graduated schedule (dollars per filled day).
+
+    Heuristic, for offline exploration only (the live platform runs the
+    generated Starlark): a tighter first profit target (lower mean TP %)
+    keeps more of the premium on average, a wider first stop (larger loss
+    magnitude) cuts less on bad days; both shifts are bounded and
+    structure-agnostic. Empty or unparsable schedules shift nothing.
+    """
+    if not source:
+        return 0.0
+    shift = 0.0
+    for match in _GRADUATED_CONSTANT.finditer(source):
+        steps = [(float(m.group(1)), float(m.group(2))) for m in _GRADUATED_STEP.finditer(match.group(2))]
+        if not steps:
+            continue
+        first = min(steps, key=lambda step: step[0])[1]
+        if match.group(1) == "GRADUATED_TP":
+            shift += max(-8.0, min(8.0, (40.0 - first) * 0.15))
+        else:
+            shift += max(-8.0, min(8.0, (abs(first) - 150.0) * 0.03))
+    return shift
+
+
 class MockDteSpxClient:
     """Mock client that simulates API responses for testing.
 
@@ -164,12 +212,28 @@ class MockDteSpxClient:
         ``window_label`` ("all trading sessions"), ``session_dates``,
         ``update_allowed`` and ``slippage_setting`` ("0.05").
         Everything here is SYNTHETIC; runs produced from it are tagged ``mock``.
+        Graduated take-profit / stop-loss schedules shift the synthetic edge
+        directionally (see :func:`_graduated_edge_shift`); sources without
+        graduated exits produce exactly the payload they produced before.
         """
-        seed = int(hashlib.sha256(content.encode("utf-8")).hexdigest()[:16], 16)
+        neutral_content = content
+        try:
+            parsed = json.loads(content)
+            if isinstance(parsed, dict) and isinstance(parsed.get("source"), str):
+                neutral_content = json.dumps(
+                    {**parsed, "source": _neutralise_graduated_constants(parsed["source"])}, sort_keys=True)
+        except (ValueError, TypeError):
+            pass
+        seed = int(hashlib.sha256(neutral_content.encode("utf-8")).hexdigest()[:16], 16)
         rng = random.Random(seed)
         edge = rng.uniform(-25.0, 35.0)
         spread = rng.uniform(30.0, 150.0)
         fill_rate = rng.uniform(0.35, 0.95)
+        if neutral_content is not content:
+            try:
+                edge += _graduated_edge_shift(json.loads(content)["source"])
+            except (ValueError, TypeError, KeyError):
+                pass
         fee_per_fill = Decimal("1.60")
 
         capital = cls.MOCK_STARTING_CAPITAL

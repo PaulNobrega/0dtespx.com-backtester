@@ -5653,6 +5653,7 @@ class StrategyUI {
         if (name === 'SCAN_INTERVAL_MINUTES') return false;
         if (name === 'DAYS_OF_WEEK' || name === 'ENTRY_TIME_START') return true;
         if (!def) return false;
+        if (def.param_type === 'graduated') return true;  // schedules are values-only
         if (def.sweep_min != null && def.sweep_max != null) return true;
         return Array.isArray(def.sweep_values) && def.sweep_values.length > 0;
     }
@@ -5660,6 +5661,7 @@ class StrategyUI {
     sweepKind(name, def) {
         if (name === 'DAYS_OF_WEEK') return 'days';
         if (name === 'ENTRY_TIME_START') return 'time';
+        if (def && def.param_type === 'graduated') return 'graduated';
         if (def && def.sweep_min != null && def.sweep_max != null) return 'range';
         return 'values';
     }
@@ -5757,7 +5759,12 @@ class StrategyUI {
         const { name, def } = candidate;
         const kind = this.sweepKind(name, def);
         const state = { touched: false, include: false, min: '', max: '', increment: '', values: '', days: [] };
-        if (kind === 'range') {
+        if (kind === 'graduated') {
+            const schedules = [...new Set(candidate.values
+                .map(v => StrategyUI.canonicalScheduleText(v))
+                .filter(Boolean))];
+            state.values = schedules.join('; ');
+        } else if (kind === 'range') {
             const nums = candidate.values.map(Number).filter(Number.isFinite);
             if (nums.length) {
                 state.min = String(Math.min(...nums));
@@ -5875,6 +5882,13 @@ class StrategyUI {
         this.updateTotalCombinations();
     }
 
+    /** Canonical text of a graduated schedule (sorted by minute, whole numbers exact), or '' when unreadable. */
+    static canonicalScheduleText(value) {
+        const parsed = StrategyUI.parseSchedule(value);
+        if (parsed.error || !parsed.steps.length) return '';
+        return parsed.steps.map(step => `(${StrategyUI.pyG(step[0])},${StrategyUI.pyG(step[1])})`).join(',');
+    }
+
     describeCurrent(candidate, selectedCount) {
         const vals = candidate.values;
         let text;
@@ -5884,6 +5898,8 @@ class StrategyUI {
                 return ix ? StrategyUI.daysLabel(ix) : JSON.stringify(v);
             }))];
             text = labels.join(' | ');
+        } else if (candidate.def && candidate.def.param_type === 'graduated') {
+            text = [...new Set(vals.map(v => StrategyUI.canonicalScheduleText(v) || String(v)))].join(' | ');
         } else {
             const nums = vals.map(Number);
             if (nums.every(Number.isFinite)) {
@@ -5986,10 +6002,12 @@ class StrategyUI {
             const minInput = mk('sweep-min', 'min', kind === 'time' ? '09:31' : (def.sweep_min != null ? String(def.sweep_min) : 'min'));
             const maxInput = mk('sweep-max', 'max', kind === 'time' ? '15:59' : (def.sweep_max != null ? String(def.sweep_max) : 'max'));
             const stepInput = mk('sweep-increment', 'increment', kind === 'time' ? '5' : (def.sweep_step != null ? String(def.sweep_step) : 'step'));
-            if (kind === 'values') {
+            if (kind === 'values' || kind === 'graduated') {
                 [minInput, maxInput, stepInput].forEach((el) => { el.disabled = true; el.placeholder = '\u2014'; });
             }
-            let catalogHint = kind === 'time'
+            let catalogHint = kind === 'graduated'
+                ? 'Graduated schedules are listed in Values, one schedule per line separated by ";", e.g. "(30,50),(60,25); (30,40),(90,20)".'
+                : kind === 'time'
                 ? 'EST session time: earliest 09:31, latest start 15:59 (window end ≤ 16:00). Increment in minutes.'
                 : (def.sweep_min != null
                     ? `Catalog suggestion: ${def.sweep_min} to ${def.sweep_max} step ${def.sweep_step ?? 1}`
@@ -6003,8 +6021,14 @@ class StrategyUI {
             const valuesInput = document.createElement('input');
             valuesInput.type = 'text';
             valuesInput.className = 'sweep-values';
-            valuesInput.setAttribute('aria-label', `${rowLabel} values (comma-separated)`);
-            valuesInput.placeholder = kind === 'time'
+            valuesInput.setAttribute('aria-label', kind === 'graduated'
+                ? `${rowLabel} schedules (one schedule per line separated by ";")`
+                : `${rowLabel} values (comma-separated)`);
+            valuesInput.placeholder = kind === 'graduated'
+                ? (Array.isArray(def.sweep_values) && def.sweep_values.length
+                    ? def.sweep_values.join('; ')
+                    : '(30,50),(60,25); (30,40),(90,20)')
+                : kind === 'time'
                 ? '09:35, 09:45, 10:00'
                 : (Array.isArray(def.sweep_values) && def.sweep_values.length
                     ? def.sweep_values.join(', ')
@@ -6121,6 +6145,8 @@ class StrategyUI {
             out.text = 'Only 1 weekday set: this row does not vary. Tick more sets to compare them.';
         } else if (kind === 'values') {
             out.text += 'Only 1 value: this row does not vary. List more values to compare them.';
+        } else if (kind === 'graduated') {
+            out.text += 'Only 1 schedule: this row does not vary. List more schedules to compare them.';
         } else {
             const catalog = def.sweep_min != null && def.sweep_max != null;
             const p = res.payload || {};
@@ -6270,6 +6296,48 @@ class StrategyUI {
             const el = row.querySelector(cls);
             return el ? el.value.trim() : '';
         };
+
+        if (kind === 'graduated') {
+            const tokens = read('.sweep-values').split(';').map(s => s.trim()).filter(s => s.length > 0);
+            if (!tokens.length) {
+                result.error = 'List at least one graduated schedule (one schedule per line separated by ";", e.g. "(30,50),(60,25)").';
+                return result;
+            }
+            const unique = [];
+            const seen = new Set();
+            const repeats = [];
+            for (const token of tokens) {
+                const parsed = StrategyUI.parseSchedule(token);
+                if (parsed.error) {
+                    result.error = `"${token}" is not a valid ${name} schedule: ${parsed.error}.`;
+                    return result;
+                }
+                if (!parsed.steps.length) {
+                    result.error = `"${token}" is not a ${name} schedule.`;
+                    return result;
+                }
+                const canonical = StrategyUI.canonicalScheduleText(token);
+                if (seen.has(canonical)) {
+                    repeats.push(token);
+                    continue;
+                }
+                seen.add(canonical);
+                unique.push(canonical);
+            }
+            if (repeats.length) {
+                result.repeatNote = `${repeats.join(', ')} ${repeats.length === 1 ? 'repeats a schedule' : 'repeat schedules'} `
+                    + 'listed before: counted once, as the backend runs each schedule once.';
+            }
+            const refused = this.sweepValueRefusal(name, unique);
+            if (refused) {
+                result.error = refused;
+                return result;
+            }
+            result.payload = { values: unique };
+            result.count = unique.length;
+            return result;
+        }
+
         const numeric = kind === 'range' || ['number'].includes(def.param_type || 'number');
         const valuesText = read('.sweep-values');
         const checkBounds = (values) => {

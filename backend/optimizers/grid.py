@@ -23,6 +23,14 @@ def expand_range(name: str, spec: Any) -> list[Any]:
     """
     if not isinstance(spec, dict):
         raise ValueError(f"Sweep range for {name} must be an object with values or min/max/increment.")
+    if not ("values" in spec and spec["values"] is not None):
+        from ..param_catalog import ALL_PARAMS
+
+        if ALL_PARAMS.get(name, {}).get("param_type") == "graduated":
+            raise ValueError(
+                f"Sweep range for {name} is a graduated schedule, not a number: give a values list of "
+                f"schedule strings (e.g. \"(30,50),(60,25)\") instead of min/max."
+            )
     if "values" in spec and spec["values"] is not None:
         values = spec["values"]
         if not isinstance(values, list):

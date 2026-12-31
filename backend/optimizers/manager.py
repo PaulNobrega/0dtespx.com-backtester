@@ -484,6 +484,44 @@ def _allowed_text(defn: dict[str, Any]) -> str:
     return f"a valid {defn.get('param_type', 'value')}"
 
 
+#: Graduated schedules whose step sign the sweep layer can judge without a
+#: definition (the exit analysis's structure-dependent bounds stay with
+#: candidate generation): TP steps are positive, SL steps negative.
+_GRADUATED_SIGN = {"GRADUATED_TP": 1, "GRADUATED_SL": -1}
+
+
+def _graduated_schedule_problem(name: str, value: Any) -> Optional[str]:
+    """Why a normalised graduated schedule is not a usable swept value, or None.
+
+    The catalog's shape check alone accepts a step at minute 0, a duplicated
+    minute, or a % of the wrong sign, and every one of those makes the
+    candidate's generated code refuse (or a schedule the method ignores) --
+    the sweep refuses them up front instead of spending a trial to learn it.
+    """
+    from ..param_catalog import _parse_graduated_text
+
+    steps = _parse_graduated_text(value)
+    if not isinstance(steps, (list, tuple)) or not steps:
+        return None  # shape errors already reject; no schedule is valid
+    seen_minutes: set[float] = set()
+    for pair in steps:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            return None
+        minute, pct = pair
+        if isinstance(minute, bool) or isinstance(pct, bool) \
+                or not isinstance(minute, (int, float)) or not isinstance(pct, (int, float)):
+            return None
+        if minute <= 0:
+            return "a step at minute 0 or below"
+        if minute in seen_minutes:
+            return f"two steps at minute {minute:g}"
+        seen_minutes.add(minute)
+        if _GRADUATED_SIGN[name] * pct <= 0:
+            return ("a step with a % of 0 or above" if _GRADUATED_SIGN[name] > 0
+                    else "a step with a % of 0 or below")
+    return None
+
+
 def prepare_values(name: str, raw_values: list[Any]) -> tuple[list[Any], list[Any]]:
     """Validate one parameter's swept values against the catalog.
 
@@ -491,7 +529,9 @@ def prepare_values(name: str, raw_values: list[Any]) -> tuple[list[Any], list[An
     declared unit (no magnitude-based rescaling: a stop of 5 is 5 %, never
     500 %). Other types (weekday sets, enums, times, graduated
     schedules) are normalised with the catalog's own normaliser first.
-    Returns ``(accepted_values, rejected_raw_values)``.
+    A graduated schedule additionally needs positive minutes, unique
+    minutes and steps of the sign its parameter uses (TP positive, SL
+    negative). Returns ``(accepted_values, rejected_raw_values)``.
     """
     defn = ALL_PARAMS[name]
     accepted: list[Any] = []
@@ -511,6 +551,9 @@ def prepare_values(name: str, raw_values: list[Any]) -> tuple[list[Any], list[An
         value = _as_bool(raw) if defn.get("param_type") == "boolean" else raw
         normalised = normalise_param_value(name, value)
         if validate_param_value(name, normalised):
+            if name in _GRADUATED_SIGN and _graduated_schedule_problem(name, normalised):
+                rejected.append(raw)
+                continue
             accepted.append(canonical_value(normalised))
         else:
             rejected.append(raw)
@@ -1560,6 +1603,20 @@ class OptimizerManager:
             else:
                 strategies.append((uuid, row))
 
+        # A graduated schedule only changes a candidate when the exit method
+        # reads it. Sweeping EXIT_METHOD itself varies the method, so any
+        # schedule in the space is read for the candidates that pick its
+        # method (the base is then just the default). A fixed strategy's
+        # EXIT_METHOD, however, must be the schedule's companion, or every
+        # value generates the same code: refuse that plan instead of running
+        # a dead sweep. A companion fixed in the base is a legitimate fixed
+        # strategy override, so the schedule need not already be in the base.
+        from ..engine_parts import exit_method as _exit_method
+
+        def _swept_method(swept_values: list[Any]) -> Optional[str]:
+            methods = {str(v).strip().lower() for v in swept_values}
+            return next(iter(methods)) if len(methods) == 1 else None
+
         plans: list[StrategyPlan] = []
         used: set[str] = set()
         _ALWAYS_SWEEPABLE_WINDOW_PARAMS = frozenset({
@@ -1568,13 +1625,41 @@ class OptimizerManager:
         for index, (uuid, row) in enumerate(strategies):
             base = _strategy_params(row)
             names = [n for n in swept if n in base or n in _ALWAYS_SWEEPABLE_WINDOW_PARAMS]
+            swept_method = _swept_method(swept["EXIT_METHOD"]) if "EXIT_METHOD" in swept else None
+            if swept_method is None and "EXIT_METHOD" in swept:
+                # EXIT_METHOD varies: every schedule value is read by some
+                # candidate, and a swept schedule with no base value is a
+                # fixed strategy override (the method supplies it).
+                for param in _GRADUATED_SIGN:
+                    if param in swept and param not in names:
+                        names.append(param)
+            else:
+                # The method is fixed, by a swept constant or by the base: a
+                # swept schedule for its companion is a fixed override and
+                # need not already be in the base.
+                effective_method = swept_method if swept_method is not None else _exit_method(base)
+                for param, companion in (("GRADUATED_TP", "graduated_tp"), ("GRADUATED_SL", "graduated_sl")):
+                    if param in swept and param not in names and effective_method == companion:
+                        names.append(param)
             used.update(names)
             label = row.get("name") or row.get("strategy_id") or uuid
             signal_type = row.get("signal_type") or "time"
+            # A swept schedule can supply the companion a method needs, so a
+            # base whose only problem is a missing companion that the sweep
+            # always supplies is sweepable: judge the base with the first
+            # swept value of each schedule the method reads.
+            probe = dict(base)
+            effective = swept_method if swept_method is not None else _exit_method(base)
+            if "EXIT_METHOD" in swept and swept_method is not None:
+                probe["EXIT_METHOD"] = swept_method
+            if effective == "graduated_tp" and "GRADUATED_TP" in swept and "GRADUATED_TP" not in base:
+                probe["GRADUATED_TP"] = swept["GRADUATED_TP"][0]
+            if effective == "graduated_sl" and "GRADUATED_SL" in swept and "GRADUATED_SL" not in base:
+                probe["GRADUATED_SL"] = swept["GRADUATED_SL"][0]
             # A stored definition the generator refuses (a row saved before
             # validation covered structures, wings and entry models) would
             # fail every candidate: refuse the sweep up front instead.
-            base_problems = self._definition_problems(signal_type, base)
+            base_problems = self._definition_problems(signal_type, probe)
             if base_problems:
                 problems.append((("strategy_ids",), (
                     f"Strategy '{label}' cannot be swept: its saved definition is invalid: "
@@ -1585,6 +1670,24 @@ class OptimizerManager:
                 problems.append((("strategy_ids",),
                                  f"Strategy '{label}' defines none of the swept parameters "
                                  f"({', '.join(swept)}); deselect it or sweep its own parameters."))
+                continue
+            # A graduated schedule the method does not read is a dead sweep:
+            # every value generates the same code. Only a varying swept
+            # EXIT_METHOD can read a schedule; a fixed method (from the base
+            # or a swept constant) that is not the schedule's companion is
+            # refused here.
+            dead: list[str] = []
+            if swept_method is not None or "EXIT_METHOD" not in swept:
+                effective = swept_method if swept_method is not None else _exit_method(base)
+                for param, companion in (("GRADUATED_TP", "graduated_tp"), ("GRADUATED_SL", "graduated_sl")):
+                    if param in names and effective != companion:
+                        dead.append(param)
+                        problems.append((("grid_params", param), (
+                            f"Strategy '{label}' runs EXIT_METHOD={effective!r}, which does not read "
+                            f"{param}, so sweeping it would generate the same code for every value. "
+                            f"Set EXIT_METHOD to {companion!r} (or sweep EXIT_METHOD), or drop {param}."
+                        )))
+            if dead:
                 continue
             if not names:
                 continue

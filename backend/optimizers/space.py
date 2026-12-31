@@ -38,6 +38,21 @@ def _clock_minutes(name: str, values: Sequence[Any]) -> Optional[list[int]]:
     return None if any(m is None for m in minutes) else minutes
 
 
+def _canonical_sweep_item(name: str, item: Any) -> Any:
+    """The catalog's canonical spelling of one swept value (graduated schedules).
+
+    A schedule written as a list or in another order is the same candidate as
+    its canonical text, so the space dedups them and :meth:`ParamSpace.indices_of`
+    finds either spelling. Non-graduated parameters keep their (type-stable)
+    canonical value unchanged.
+    """
+    from ..param_catalog import ALL_PARAMS, normalise_param_value
+
+    if ALL_PARAMS.get(name, {}).get("param_type") == "graduated" and isinstance(item, (str, list, tuple)):
+        return normalise_param_value(name, item)
+    return item
+
+
 class ParamSpace:
     """Cartesian product of per-parameter value lists."""
 
@@ -51,7 +66,7 @@ class ParamSpace:
             unique: list[Any] = []
             seen: set[str] = set()
             for item in raw:
-                item = canonical_value(item)
+                item = canonical_value(_canonical_sweep_item(name, item))
                 key = canonical_key(item)
                 if key not in seen:
                     seen.add(key)
@@ -88,10 +103,14 @@ class ParamSpace:
         return {name: self.values[name][i] for name, i in zip(self.names, indices)}
 
     def indices_of(self, params: dict[str, Any]) -> tuple[int, ...]:
-        """Inverse of :meth:`params_at` (values must belong to the space)."""
+        """Inverse of :meth:`params_at` (values must belong to the space).
+
+        The lookup folds a graduated schedule to its canonical text first, so
+        a candidate written as a list or in another order finds its slot.
+        """
         out = []
         for name in self.names:
-            target = canonical_key(params[name])
+            target = canonical_key(canonical_value(_canonical_sweep_item(name, params[name])))
             for i, value in enumerate(self.values[name]):
                 if canonical_key(value) == target:
                     out.append(i)

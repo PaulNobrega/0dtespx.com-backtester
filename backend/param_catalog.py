@@ -1718,6 +1718,14 @@ WHISPERTRADES_PARAMS: dict[str, dict[str, Any]] = {
             "(45,50),(120,25),(390,25)",
             "(30,50),(60,30),(90,25)",
         ],
+        # Sweep axes: sweep the step minutes (time) and the profit % cut-offs
+        # independently. The ranges generate one schedule per (minute, %) pair
+        # from the step template in ``sweep_axis_template``.
+        "sweep_axes": [
+            {"axis": "minutes", "label": "Step minutes", "min": 15, "max": 120, "step": 15},
+            {"axis": "pct", "label": "Profit % cut-off", "min": 25, "max": 50, "step": 5},
+        ],
+        "sweep_axis_template": [[30, 50], [60, 25]],
         "category": "non_whispertrades",
         "group": "exit",
         "section": "Exit Method",
@@ -1746,6 +1754,14 @@ WHISPERTRADES_PARAMS: dict[str, dict[str, Any]] = {
             "(30,-150),(60,-80),(390,-80)",
             "(30,-200),(60,-120),(90,-100)",
         ],
+        # Sweep axes: sweep the step minutes (time) and the loss % cut-offs
+        # independently. The ranges generate one schedule per (minute, %) pair
+        # from the step template in ``sweep_axis_template``.
+        "sweep_axes": [
+            {"axis": "minutes", "label": "Step minutes", "min": 15, "max": 120, "step": 15},
+            {"axis": "pct", "label": "Loss % cut-off", "min": -200, "max": -80, "step": 10},
+        ],
+        "sweep_axis_template": [[30, -200], [60, -100]],
         "category": "non_whispertrades",
         "group": "exit",
         "section": "Exit Method",
@@ -4161,6 +4177,8 @@ def get_catalog_for_builder() -> dict[str, Any]:
             "sweep_max": param.get("sweep_max"),
             "sweep_step": param.get("sweep_step"),
             "sweep_values": param.get("sweep_values", []),
+            "sweep_axes": param.get("sweep_axes", []),
+            "sweep_axis_template": param.get("sweep_axis_template"),
             "unit": param.get("unit"),
             "required": bool(param.get("required", False)),
             "deprecated": bool(param.get("deprecated", False)),
@@ -4324,6 +4342,63 @@ def canonical_schedule(value: Any) -> Any:
             return value
     pairs.sort(key=lambda pair: pair[0])
     return ",".join("(%s,%s)" % (_schedule_number(m), _schedule_number(v)) for m, v in pairs)
+
+
+def expand_graduated_axis(spec: Any, name: str) -> list[str]:
+    """Expand a graduated axis spec into schedule strings.
+
+    ``spec`` is ``{"axis": "minutes" | "pct", "min": ..., "max": ..., "increment": ...}``
+    or a ``{"values": [...]}`` list for that axis. The axis sweeps the template's
+    first step only (the other steps are copied unchanged); the axis list is
+    generated as ``min + i * increment`` (ints when integral). Returns the
+    canonical schedule text for each axis value, in axis order.
+    """
+    if not isinstance(spec, dict):
+        raise ValueError(f"Sweep axis for {name} must be an object with values or min/max/increment.")
+    if "values" in spec and spec["values"] is not None:
+        values = spec["values"]
+        if not isinstance(values, list):
+            raise ValueError(f"Sweep axis values for {name} must be a list.")
+        if not values:
+            raise ValueError(f"Sweep axis values for {name} are empty.")
+        axis_values = [v for v in values]
+    else:
+        missing = [k for k in ("min", "max") if spec.get(k) is None]
+        if missing:
+            raise ValueError(
+                f"Sweep axis for {name} needs both min and max (missing {', '.join(missing)}), or a values list."
+            )
+        try:
+            lo = float(spec["min"]); hi = float(spec["max"])
+            raw_step = spec.get("increment") if spec.get("increment") is not None else spec.get("step", 1)
+            step = float(raw_step if raw_step is not None else 1)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Sweep axis for {name} must use numbers for min, max and increment.") from exc
+        if not all(math.isfinite(v) for v in (lo, hi, step)):
+            raise ValueError(f"Sweep axis for {name} must use finite numbers.")
+        if step <= 0:
+            raise ValueError(f"Sweep axis increment for {name} must be greater than zero.")
+        if lo > hi:
+            raise ValueError(f"Sweep axis for {name} has min {spec['min']} greater than max {spec['max']}.")
+        count = int(math.floor((hi - lo) / step + 1e-9)) + 1
+        axis_values = [lo + i * step for i in range(count)]
+    axis = spec.get("axis")
+    if axis not in ("minutes", "pct"):
+        raise ValueError(f"Sweep axis for {name} must be 'minutes' or 'pct'.")
+    definition = ALL_PARAMS.get(name, {})
+    template = definition.get("sweep_axis_template")
+    if not template:
+        raise ValueError(f"Sweep axis for {name} needs a sweep_axis_template in the catalog.")
+    index = 0 if axis == "minutes" else 1
+    out: list[str] = []
+    for value in axis_values:
+        pairs = [list(pair) for pair in template]
+        pairs[0][index] = value
+        text = canonical_schedule(pairs)
+        if not isinstance(text, str):
+            raise ValueError(f"Sweep axis value {value!r} for {name} produced no schedule.")
+        out.append(text)
+    return out
 
 
 def _parse_graduated_text(text: Any) -> Any:

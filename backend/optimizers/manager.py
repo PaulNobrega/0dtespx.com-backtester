@@ -1567,7 +1567,8 @@ class OptimizerManager:
             if name in swept:
                 problems.append((loc, f"{raw_name} and another entry both set {name}."))
                 continue
-            if isinstance(range_spec, dict) and "values" not in range_spec and ALL_PARAMS[name].get("param_type") != "number":
+            if (isinstance(range_spec, dict) and "values" not in range_spec and "axes" not in range_spec
+                    and ALL_PARAMS[name].get("param_type") != "number"):
                 from ..param_catalog import TIME_PARAMS
 
                 if name not in TIME_PARAMS:

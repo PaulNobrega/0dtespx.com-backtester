@@ -23,6 +23,22 @@ def expand_range(name: str, spec: Any) -> list[Any]:
     """
     if not isinstance(spec, dict):
         raise ValueError(f"Sweep range for {name} must be an object with values or min/max/increment.")
+    if "axes" in spec and spec["axes"] is not None:
+        from ..param_catalog import ALL_PARAMS, expand_graduated_axis
+
+        if ALL_PARAMS.get(name, {}).get("param_type") != "graduated":
+            raise ValueError(f"Sweep axes are for graduated schedules only; {name} is not a graduated schedule.")
+        axes = spec["axes"]
+        if not isinstance(axes, list) or not axes:
+            raise ValueError(f"Sweep axes for {name} must be a non-empty list of axis specs.")
+        schedule_values: list[str] = []
+        for axis_spec in axes:
+            schedule_values.extend(expand_graduated_axis(axis_spec, name))
+        if len(schedule_values) > MAX_VALUES_PER_PARAM:
+            raise ValueError(
+                f"Sweep axes for {name} expand to {len(schedule_values)} schedules; at most {MAX_VALUES_PER_PARAM}."
+            )
+        return list(dict.fromkeys(schedule_values))
     if not ("values" in spec and spec["values"] is not None):
         from ..param_catalog import ALL_PARAMS
 

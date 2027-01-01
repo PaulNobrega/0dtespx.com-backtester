@@ -5629,47 +5629,123 @@ class StrategyUI {
     }
 
     /**
-     * Expand graduated axis specs into schedule texts, mirroring
-     * param_catalog.expand_graduated_axis: each axis rewrites the first step
-     * of the catalog ``sweep_axis_template`` (minutes = index 0, pct = 1)
-     * and the other steps are copied unchanged. Returns {values} (unique,
-     * canonical, axis order) or {error}.
+     * Read the compact per-step sweep text `([15,60,5],[30,50,5])` (one
+     * [minutesMin,minutesMax,increment] and [pctMin,pctMax,increment] per step)
+     * into [[mLo,mHi,mI],[pLo,pHi,pI]] pairs, or null when the text is not that
+     * shape. Mirrors param_catalog.expand_graduated_step_ranges.
      */
-    static expandGraduatedAxes(name, axes, def) {
-        const template = def && def.sweep_axis_template;
-        if (!Array.isArray(template) || !template.length || !Array.isArray(axes) || !axes.length) {
-            return { error: `No sweep template for ${name}.` };
+    static parseGraduatedStepRanges(text) {
+        const t = String(text ?? '').trim();
+        const triple = '\\[\\s*(-?[0-9]+(?:\\.[0-9]+)?)\\s*,\\s*(-?[0-9]+(?:\\.[0-9]+)?)\\s*,\\s*(-?[0-9]+(?:\\.[0-9]+)?)\\s*\\]';
+        const re = new RegExp(triple, 'g');
+        const found = [];
+        let match;
+        while ((match = re.exec(t)) !== null) found.push([Number(match[1]), Number(match[2]), Number(match[3])]);
+        const residue = t.replace(new RegExp(triple, 'g'), '')
+            .replace(/[\[\](), ]/g, '');
+        if (!found.length || residue || found.length % 2) return null;
+        const pairs = [];
+        for (let i = 0; i < found.length; i += 2) pairs.push([found[i], found[i + 1]]);
+        return pairs;
+    }
+
+    /**
+     * Expand compact per-step ranges against a base schedule, mirroring
+     * param_catalog.expand_graduated_step_ranges: each step gets a minutes and
+     * a % range; the Cartesian product of them all is the sweep. Returns
+     * {values, base} (canonical schedule text) or {error}.
+     */
+    static expandGraduatedStepRanges(pairs, base, name, swept) {
+        const parsed = StrategyUI.parseSchedule(base);
+        if (parsed.error) return { error: `"${base}" is not a ${name} schedule: ${parsed.error}.` };
+        if (!parsed.steps.length) return { error: `${name} needs a base schedule to sweep, e.g. "(30,50),(60,25)".` };
+        // ``swept``: the 0-based steps the ranges rewrite. Without it the pairs
+        // are the swept steps, in the base's order: fewer than the base has,
+        // the later steps stay at their base value; more, the extra pairs name
+        // steps the base does not have (their first value becomes that step's).
+        if (swept == null && pairs.length > parsed.steps.length) {
+            const baseCount = parsed.steps.length;
+            parsed.steps = parsed.steps.concat(Array.from(
+                { length: pairs.length - baseCount }, (_, offset) => {
+                    const pair = pairs[baseCount + offset];
+                    return [pair[0][0], pair[1][0]];
+                }));
         }
-        const fmt = (n) => {
-            if (typeof n !== 'number' || !Number.isFinite(n)) return null;
-            return Number.isInteger(n) ? String(n) : String(Number(n.toPrecision(12)));
+        const steps = parsed.steps;
+        // The pairs are the swept steps, in the base's order: fewer than the
+        // base has means the later steps stay at their base value (the step
+        // fields' "one filled row" is the same case).
+        const indexes = Array.isArray(swept) ? swept : Array.from({ length: pairs.length }, (_, i) => i);
+        if (!indexes.length || indexes.some(i => !Number.isInteger(i) || i < 0 || i >= steps.length)) {
+            return { error: `${name} names step index ${indexes.join(', ')} outside its ${steps.length}-step base schedule.` };
+        }
+        const span = (lo, hi, step) => {
+            const out = [];
+            const count = Math.floor((hi - lo) / step + 1e-9) + 1;
+            for (let i = 0; i < count; i += 1) out.push(Number((lo + i * step).toPrecision(12)));
+            return out;
         };
-        const out = [];
-        const seen = new Set();
-        for (const spec of axes) {
-            const index = spec.axis === 'minutes' ? 0 : spec.axis === 'pct' ? 1 : null;
-            if (index === null) return { error: `Unknown axis ${spec.axis} for ${name}.` };
-            let axisValues;
-            if (Array.isArray(spec.values)) {
-                axisValues = spec.values;
-            } else {
-                const { count, last } = StrategyUI.rangeCount(spec.min, spec.max, spec.increment);
-                if (count == null) return { error: `Invalid range for the ${spec.axis} axis.` };
-                axisValues = [];
-                for (let i = 0; i < count; i += 1) axisValues.push(Number((spec.min + i * spec.increment).toPrecision(12)));
-                if (axisValues[axisValues.length - 1] !== last) axisValues[axisValues.length - 1] = last;
+        // Every step is an axis: a swept step with its range, the others pinned
+        // at their base value (one value, so they never vary).
+        const perAxis = [];
+        for (let index = 0; index < steps.length; index += 1) {
+            const position = indexes.indexOf(index);
+            if (position === -1) {
+                perAxis.push([[steps[index][0]], [steps[index][1]]]);
+                continue;
             }
-            for (const v of axisValues) {
-                const pairs = template.map(p => [p[0], p[1]]);
-                pairs[0][index] = v;
-                if (pairs.some(p => !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) {
-                    return { error: `Axis value ${v} for ${name} produced no schedule.` };
+            const [minutes, pct] = pairs[position];
+            let problem = null;
+            for (const [lo, hi, inc] of [minutes, pct]) {
+                if (![lo, hi, inc].every(Number.isFinite)) {
+                    problem = `${name} step ${index + 1} ranges must use finite numbers.`;
+                } else if (!(inc > 0)) {
+                    problem = `${name} step ${index + 1} needs an increment above zero.`;
+                } else if (lo > hi) {
+                    problem = `${name} step ${index + 1} has a minimum ${lo} above its maximum ${hi}.`;
+                } else {
+                    const expanded = StrategyUI.rangeCount(lo, hi, inc);
+                    if (expanded.error) problem = `${name} step ${index + 1}: ${expanded.error}`;
                 }
-                const text = pairs.map(p => `(${fmt(p[0])},${fmt(p[1])})`).join(',');
-                if (!seen.has(text)) { seen.add(text); out.push(text); }
+                if (problem) break;
             }
+            if (problem) return { error: problem };
+            perAxis.push([span(...minutes), span(...pct)]);
         }
-        return { values: out };
+        // Cartesian product, step 1's whole range before step 2's (as the
+        // backend's grid does), every combination canonicalised.
+        let combinations = [[]];
+        perAxis.forEach((axis) => {
+            const next = [];
+            combinations.forEach((prefix) => {
+                axis[0].forEach((minute) => axis[1].forEach((pct) => next.push([...prefix, [minute, pct]])));
+            });
+            combinations = next;
+        });
+        if (combinations.length > StrategyUI.MAX_RANGE_VALUES) {
+            return { error: `${name} expands to ${combinations.length.toLocaleString()} schedules `
+                + `(limit ${StrategyUI.MAX_RANGE_VALUES.toLocaleString()}).` };
+        }
+        const baseText = StrategyUI.canonicalScheduleText(base);
+        const out = [];
+        for (const combination of combinations) {
+            const pairsOf = steps.map((step, index) => [combination[index][0], combination[index][1]]);
+            const minutes = pairsOf.map(p => p[0]);
+            if (new Set(minutes).size !== minutes.length) {
+                return { error: `${name} puts two steps at one minute (${minutes.join(', ')}); `
+                    + `the swept minutes must never meet another step\u2019s. The base\u2019s minutes are `
+                    + steps.map(s => StrategyUI.pyG(s[0])).join(', ') + '.' };
+            }
+            const text = pairsOf.map(p => `(${StrategyUI.pyG(p[0])},${StrategyUI.pyG(p[1])})`).join(',');
+            if (!out.includes(text)) out.push(text);
+        }
+        return { values: out, base: baseText };
+    }
+
+    /** The compact text of parsed per-step ranges: "([15,60,5],[30,50,5])". */
+    static graduatedRangesText(pairs) {
+        return pairs.map(([minutes, pct]) =>
+            `([${minutes.join(',')}],[${pct.join(',')}])`).join(',');
     }
 
     /** Parse HH:MM (24-hour ET) into minutes since midnight, or null. */
@@ -6052,7 +6128,8 @@ class StrategyUI {
                 [minInput, maxInput, stepInput].forEach((el) => { el.disabled = true; el.placeholder = '\u2014'; });
             }
             let catalogHint = kind === 'graduated'
-                ? 'Graduated schedules are listed in Values, one schedule per line separated by ";", e.g. "(30,50),(60,25); (30,40),(90,20)". Or sweep one axis below (step minutes or % cut-off): each value rewrites the first step of the catalog template.'
+                ? 'Sweep a range per step below ([minutesMin,minutesMax,increment],[pctMin,pctMax,increment] '
+                + 'against this strategy\u2019s own schedule), or list whole schedules in Values, separated by ";".'
                 : kind === 'time'
                 ? 'EST session time: earliest 09:31, latest start 15:59 (window end ≤ 16:00). Increment in minutes.'
                 : (def.sweep_min != null
@@ -6068,7 +6145,7 @@ class StrategyUI {
             valuesInput.type = 'text';
             valuesInput.className = 'sweep-values';
             valuesInput.setAttribute('aria-label', kind === 'graduated'
-                ? `${rowLabel} schedules (one schedule per line separated by ";")`
+                ? `${rowLabel} schedules (one schedule per line separated by ";"), or compact ranges ([15,60,5],[30,50,5])`
                 : `${rowLabel} values (comma-separated)`);
             valuesInput.placeholder = kind === 'graduated'
                 ? (Array.isArray(def.sweep_values) && def.sweep_values.length
@@ -6088,80 +6165,67 @@ class StrategyUI {
             row.appendChild(stepInput);
             row.appendChild(valuesInput);
 
-            // Graduated axis sweep: one control group per axis (step minutes /
-            // % cut-off). Its Values list overrides its range, and any axis
-            // group that is filled sends the row as {axes: [...]} instead of
-            // the explicit schedule list.
-            const axisGroups = [];
-            // Prefilled axis fields must not switch the row to axis mode: a
-            // fresh row has only the schedule list, so axis fields start blank
-            // and fill only when the user types in one (state keeps them).
-            if (kind === 'graduated' && Array.isArray(def.sweep_axes) && def.sweep_axes.length && !state.touched) {
-                def.sweep_axes.forEach((ax) => {
-                    const group = document.createElement('div');
-                    group.className = 'sweep-graduated-axes';
-                    group.dataset.axis = ax.axis;
-                    const heading = document.createElement('span');
-                    heading.className = 'sweep-graduated-axis-heading';
-                    heading.textContent = ax.label || ax.axis;
-                    group.appendChild(heading);
-                    const st = (state.axes && state.axes[ax.axis])
-                        || { min: '', max: '', increment: '', values: '' };
-                    const mkAxis = (cls, key, placeholder) => {
-                        const el = document.createElement('input');
-                        el.type = 'number';
-                        el.step = 'any';
-                        el.className = cls;
-                        el.dataset.key = key;
-                        el.dataset.axis = ax.axis;
-                        el.setAttribute('aria-label', `${rowLabel} ${ax.label || ax.axis} ${key}`);
-                        el.placeholder = placeholder;
-                        el.value = st[key] ?? '';
-                        el.title = ax.axis === 'minutes'
-                            ? 'Step minutes, counted from the entry fill: rewrites the first step\'s minute of the catalog template.'
-                            : 'Profit / loss % cut-off: rewrites the first step\'s % of the catalog template.';
-                        group.appendChild(el);
-                        return el;
-                    };
-                    const axisMin = mkAxis('sweep-axis-min', 'min', ax.min != null ? String(ax.min) : 'min');
-                    const axisMax = mkAxis('sweep-axis-max', 'max', ax.max != null ? String(ax.max) : 'max');
-                    const axisInc = mkAxis('sweep-axis-increment', 'increment', ax.step != null ? String(ax.step) : 'step');
-                    const axisValues = document.createElement('input');
-                    axisValues.type = 'text';
-                    axisValues.className = 'sweep-axis-values';
-                    axisValues.dataset.key = 'values';
-                    axisValues.dataset.axis = ax.axis;
-                    axisValues.setAttribute('aria-label', `${rowLabel} ${ax.label || ax.axis} values (comma-separated)`);
-                    axisValues.placeholder = 'comma-separated values';
-                    axisValues.value = st.values || '';
-                    group.appendChild(axisValues);
-                    const axisCount = document.createElement('span');
-                    axisCount.className = 'sweep-axis-count';
-                    group.appendChild(axisCount);
-                    const axisErr = document.createElement('div');
-                    axisErr.className = 'sweep-axis-error';
-                    group.appendChild(axisErr);
-                    const syncAxisDisabled = () => {
-                        const hasValues = axisValues.value.trim() !== '';
-                        [axisMin, axisMax, axisInc].forEach((el) => {
-                            el.disabled = hasValues;
+            // Graduated per-step sweep: one group per step of the strategy's
+            // own schedule, each with a minutes range and a % range. They send
+            // {ranges, base}, or -- typed in the schedule box -- the same
+            // compact text expanded right here.
+            const stepGroups = [];
+            if (kind === 'graduated') {
+                const ownSchedule = candidate.values
+                    .map(v => StrategyUI.canonicalScheduleText(v))
+                    .filter(Boolean)[0];
+                state.base = (state.base && String(state.base).trim()) || ownSchedule || '';
+                const loss = name === 'GRADUATED_SL';
+
+                const renderSteps = () => {
+                    // The ranges rewrite the schedule named by the box, else
+                    // the strategy's own (the row's base).
+                    const box = StrategyUI.parseSchedule(String(valuesInput.value || ''));
+                    const base = (!box.error && box.steps.length) ? box.steps : StrategyUI.parseSchedule(state.base).steps;
+                    stepGroups.forEach((g) => g.remove());
+                    stepGroups.length = 0;
+                    if (!base.length) return;
+                    base.forEach((step, index) => {
+                        const group = document.createElement('div');
+                        group.className = 'sweep-graduated-axes';
+                        group.dataset.step = String(index);
+                        const heading = document.createElement('span');
+                        heading.className = 'sweep-graduated-axis-heading';
+                        heading.textContent = `Step ${index + 1}: (${StrategyUI.pyG(step[0])},${StrategyUI.pyG(step[1])})`;
+                        group.appendChild(heading);
+                        if (!state.stepRanges) state.stepRanges = [];
+                        const saved = state.stepRanges[index] || { minutes: '', pct: '' };
+                        [['minutes', 'Step minutes (min, max, increment)', saved.minutes],
+                         ['pct', (loss ? 'Loss % (min, max, increment)' : 'Profit % (min, max, increment)'), saved.pct],
+                        ].forEach(([axis, hint, value]) => {
+                            const el = document.createElement('input');
+                            el.type = 'text';
+                            el.className = 'sweep-axis-range';
+                            el.dataset.axis = axis;
+                            el.dataset.step = String(index);
+                            el.setAttribute('aria-label', `${rowLabel} ${hint} for step ${index + 1}`);
+                            el.placeholder = 'min, max, increment';
+                            el.value = value || '';
+                            el.title = `${hint}, counted from the entry fill: the range rewrites this step's `
+                                + `${axis === 'minutes' ? 'minute' : 'per cent'} and the other steps stay as they are.`;
+                            group.appendChild(el);
+                            el.addEventListener('input', () => {
+                                markTouched();
+                                if (!state.stepRanges[index]) state.stepRanges[index] = { minutes: '', pct: '' };
+                                state.stepRanges[index][axis] = el.value;
+                                state.include = true;
+                                include.checked = true;
+                                this.updateTotalCombinations();
+                            });
                         });
-                    };
-                    syncAxisDisabled();
-                    [axisMin, axisMax, axisInc, axisValues].forEach((el) => {
-                        el.addEventListener('input', () => {
-                            markTouched();
-                            if (!state.axes) state.axes = {};
-                            state.axes[ax.axis] = Object.assign({}, state.axes[ax.axis], { [el.dataset.key]: el.value });
-                            state.include = true;
-                            include.checked = true;
-                            syncAxisDisabled();
-                            this.updateTotalCombinations();
-                        });
+                        const groupErr = document.createElement('div');
+                        groupErr.className = 'sweep-axis-error';
+                        group.appendChild(groupErr);
+                        stepGroups.push(group);
+                        row.appendChild(group);
                     });
-                    axisGroups.push({ ax, group, axisMin, axisMax, axisInc, axisValues, axisCount, axisErr });
-                    row.appendChild(group);
-                });
+                };
+                renderSteps();
             }
             const syncDisabled = () => {
                 if (kind !== 'range' && kind !== 'time') return;
@@ -6249,8 +6313,8 @@ class StrategyUI {
         const def = this.catalogDefinitions()[res.name] || {};
         const listed = res.payload && Array.isArray(res.payload.values);
         out.single = res.count === 1;
-        if (res.axisNote) {
-            out.text = res.axisNote;
+        if (res.rangeNote) {
+            out.text = res.rangeNote;
             if (out.single) out.text += ' Only 1 schedule: this row does not vary.';
             return out;
         }
@@ -6424,80 +6488,117 @@ class StrategyUI {
         };
 
         if (kind === 'graduated') {
-            const axisGroups = [...row.querySelectorAll('.sweep-graduated-axes')];
-            const axisHasContent = (g) => [...g.querySelectorAll('input')].some(el => el.value.trim() !== '');
-            const filledAxes = axisGroups.filter(axisHasContent);
-            if (filledAxes.length) {
-                // Axis sweep: each filled axis generates schedules from the
-                // catalog template; the row sends {axes: [...]} and the
-                // backend expands them. Axis errors are shown on the axis
-                // group itself, and block the row like a schedule error.
-                const axes = [];
-                let axisError = null;
-                for (const g of filledAxes) {
-                    const axis = g.dataset.axis;
-                    const spec = { axis };
-                    const axisRead = (cls) => {
-                        const el = g.querySelector(cls);
-                        return el ? el.value.trim() : '';
-                    };
-                    const axisValuesText = axisRead('.sweep-axis-values');
-                    if (axisValuesText !== '') {
-                        const tokens = axisValuesText.split(',').map(s => s.trim()).filter(Boolean);
-                        const values = [];
-                        for (const t of tokens) {
-                            const v = StrategyUI.parseNumberToken(t);
-                            if (v === null) { axisError = `"${t}" is not a number for the ${axis} axis.`; break; }
-                            values.push(v);
-                        }
-                        if (axisError) break;
-                        if (!values.length) { axisError = 'The axis Values list is empty.'; break; }
-                        spec.values = values;
-                    } else {
-                        const min = StrategyUI.parseNumberToken(axisRead('.sweep-axis-min'));
-                        const max = StrategyUI.parseNumberToken(axisRead('.sweep-axis-max'));
-                        const increment = StrategyUI.parseNumberToken(axisRead('.sweep-axis-increment'));
-                        if (min === null || max === null || increment === null) {
-                            axisError = `Enter Min, Max and Increment for the ${axis} axis (or a Values list).`;
-                            break;
-                        }
-                        if (increment <= 0) { axisError = `Increment for the ${axis} axis must be greater than zero.`; break; }
-                        if (min > max) { axisError = `Min must not be above Max for the ${axis} axis.`; break; }
-                        const expanded = StrategyUI.rangeCount(min, max, increment);
-                        if (expanded.error) { axisError = expanded.error; break; }
-                        if (axis === 'minutes' && (min <= 0 || expanded.last <= 0)) {
-                            axisError = 'Step minutes must be above 0.'; break;
-                        }
-                        spec.min = min; spec.max = max; spec.increment = increment;
-                    }
-                    axes.push(spec);
-                }
-                axisGroups.forEach((g) => {
-                    const errEl = g.querySelector('.sweep-axis-error');
-                    if (errEl) errEl.textContent = (filledAxes.includes(g) && axisError) ? axisError : '';
+            // A schedule typed in the box may itself be the compact ranges
+            // "([15,60,5],[30,50,5])": expand it here so the count, the Values
+            // preview and the payload agree on the same schedules.
+            const boxText = String(read('.sweep-values') || '').trim();
+            const boxIsRanges = !!StrategyUI.parseGraduatedStepRanges(boxText);
+            const rowState = this._sweepState[name] || {};
+            const baseText = boxIsRanges ? rowState.base : boxText;
+
+            const stepGroups = [...row.querySelectorAll('.sweep-graduated-axes')];
+            // With compact ranges in the box, the step fields are only a mirror
+            // of them, so they must not be read as a sweep of their own.
+            const filledGroups = boxIsRanges ? [] : stepGroups.filter((g) =>
+                [...g.querySelectorAll('input')].some(el => el.value.trim() !== ''));
+            if (boxIsRanges) {
+                // Compact ranges typed in the box: complete on their own (every
+                // step they name is an axis), expanded against the row's base.
+                // They also fill the step fields, so the numbers stay visible.
+                const typed = StrategyUI.parseGraduatedStepRanges(boxText) || [];
+                typed.forEach((pair, index) => {
+                    const group = stepGroups[index];
+                    if (!group) return;
+                    ['minutes', 'pct'].forEach((axis, axisIndex) => {
+                        const el = group.querySelector(`input[data-axis="${axis}"]`);
+                        if (el) el.value = pair[axisIndex].join(',');
+                    });
                 });
-                if (axisError) {
-                    result.error = axisError;
+                const expanded = StrategyUI.expandGraduatedStepRanges(typed, baseText || '', name);
+                if (expanded.error) {
+                    result.error = expanded.error;
                     return result;
                 }
-                const schedules = StrategyUI.expandGraduatedAxes(name, axes, def);
-                if (schedules.error) {
-                    result.error = schedules.error;
-                    return result;
-                }
-                const refused = this.sweepValueRefusal(name, schedules.values);
+                const refused = this.sweepValueRefusal(name, expanded.values);
                 if (refused) {
                     result.error = refused;
                     return result;
                 }
-                result.payload = { axes };
-                result.count = schedules.values.length;
-                result.axisNote = `Axis sweep: ${axes.map(a => `${a.axis}: ${a.values ? a.values.join(', ') : `${a.min}\u2013${a.max} step ${a.increment}`}`).join('; ')} \u2192 ${schedules.values.length} schedule${schedules.values.length === 1 ? '' : 's'}.`;
+                result.payload = { ranges: boxText, base: expanded.base };
+                result.count = expanded.values.length;
+                result.rangeNote = `Range sweep: ${StrategyUI.parseGraduatedStepRanges(boxText).length} step`
+                    + `${StrategyUI.parseGraduatedStepRanges(boxText).length === 1 ? '' : 's'} \u2192 `
+                    + `${expanded.values.length} schedule${expanded.values.length === 1 ? '' : 's'}.`;
                 return result;
             }
+            if (filledGroups.length) {
+                // Per-step ranges: one minutes and one % range per step of the
+                // base schedule. Each field is "min, max, increment".
+                const readGauge = (g, axis) => {
+                    const el = g.querySelector(`input[data-axis="${axis}"]`);
+                    return el ? el.value.trim() : '';
+                };
+                let error = null;
+                const byIndex = new Map();
+                filledGroups.forEach((g) => {
+                    const index = Number(g.dataset.step);
+                    const values = ['minutes', 'pct'].map((axis) => {
+                        const tokens = readGauge(g, axis).split(',').map(s => s.trim()).filter(Boolean);
+                        if (tokens.length !== 3) return null;
+                        const nums = tokens.map(t => StrategyUI.parseNumberToken(t));
+                        if (nums.some(v => v === null)) return null;
+                        return nums;
+                    });
+                    if (values[0] === null || values[1] === null) {
+                        if (!error) error = 'Enter a minutes range and a % range per step, each as "min, max, increment".';
+                        return;
+                    }
+                    byIndex.set(index, values);
+                });
+                stepGroups.forEach((g) => {
+                    const errEl = g.querySelector('.sweep-axis-error');
+                    if (errEl) errEl.textContent = (filledGroups.includes(g) && error) ? error : '';
+                });
+                if (error) {
+                    result.error = error;
+                    return result;
+                }
+                const stateBase = (this._sweepState[name] && this._sweepState[name].base) || '';
+                const boxSteps = StrategyUI.parseSchedule(baseText).steps;
+                const baseSteps = boxSteps.length ? boxSteps : StrategyUI.parseSchedule(stateBase).steps;
+                // Every step becomes an axis: a swept one with its range, an
+                // unfilled one pinned at its base value (one value, so it never
+                // varies). Sweep order is the step order, as the backend reads
+                // the ranges; the payload carries which steps were swept.
+                const pairs = baseSteps.map((_, index) => (byIndex.has(index) ? byIndex.get(index) : null));
+                const sweptIndexes = pairs.map((pair, index) => (pair ? index : -1)).filter(i => i >= 0);
+                const effectivePairs = pairs.filter(Boolean);
+                const baseTextForRanges = baseSteps
+                    .map(p => `(${StrategyUI.pyG(p[0])},${StrategyUI.pyG(p[1])})`).join(',');
+                const expanded = StrategyUI.expandGraduatedStepRanges(effectivePairs, baseTextForRanges, name, sweptIndexes);
+                if (expanded.error) {
+                    result.error = expanded.error;
+                    return result;
+                }
+                const refused = this.sweepValueRefusal(name, expanded.values);
+                if (refused) {
+                    result.error = refused;
+                    return result;
+                }
+                result.payload = {
+                    ranges: StrategyUI.graduatedRangesText(effectivePairs),
+                    base: expanded.base,
+                    swept: sweptIndexes,
+                };
+                result.count = expanded.values.length;
+                result.rangeNote = `Range sweep: ${sweptIndexes.length} step${sweptIndexes.length === 1 ? '' : 's'} \u2192 `
+                    + `${expanded.values.length} schedule${expanded.values.length === 1 ? '' : 's'}.`;
+                return result;
+            }
+
             const tokens = read('.sweep-values').split(';').map(s => s.trim()).filter(s => s.length > 0);
             if (!tokens.length) {
-                result.error = 'List at least one graduated schedule (one schedule per line separated by ";", e.g. "(30,50),(60,25)").';
+                result.error = 'List at least one graduated schedule (one schedule per line separated by ";", e.g. "(30,50),(60,25)"), or sweep a range per step, e.g. "([15,60,5],[30,50,5])".';
                 return result;
             }
             const unique = [];

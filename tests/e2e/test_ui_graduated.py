@@ -90,71 +90,63 @@ def test_graduated_sweep_row_parses_schedules_and_sends_values(ui, server, seed)
     ui.page.screenshot(path="graduated_sweep_row.png")
 
 
-def test_graduated_sweep_axis_fields_sweep_minutes_and_pct(ui, server, seed):
+def test_graduated_sweep_row_sweeps_a_range_per_step(ui, server, seed):
     uuid = _make_graduated_strategy(ui, server)
     ui.load()
     pick_strategies(ui.page, [uuid])
     row = "#sweepRanges .sweep-range-row[data-param=GRADUATED_SL]"
     ui.page.wait_for_selector(row, timeout=15000)
-    # One axis group per catalog axis, with Min / Max / Increment and a Values
-    # override, labelled with the catalog axis labels.
-    minutes = f"{row} .sweep-graduated-axes[data-axis=minutes]"
-    pct = f"{row} .sweep-graduated-axes[data-axis=pct]"
-    ui.page.wait_for_selector(minutes, timeout=15000)
-    assert ui.page.inner_text(f"{minutes} .sweep-graduated-axis-heading") == "Step minutes"
-    assert ui.page.inner_text(f"{pct} .sweep-graduated-axis-heading") == "Loss % cut-off"
-    # The catalog defaults are placeholders only: a fresh row stays in
-    # schedule-list mode, so the axis fields start blank.
-    assert ui.page.input_value(f"{minutes} .sweep-axis-min") == ""
-    assert ui.page.input_value(f"{minutes} .sweep-axis-max") == ""
-    assert ui.page.input_value(f"{minutes} .sweep-axis-increment") == ""
-    assert ui.page.input_value(f"{minutes} .sweep-axis-min") == ""
-    assert ui.page.get_attribute(f"{minutes} .sweep-axis-min", "placeholder") == "15"
-    assert ui.page.get_attribute(f"{minutes} .sweep-axis-max", "placeholder") == "120"
-    assert ui.page.get_attribute(f"{pct} .sweep-axis-min", "placeholder") == "-200"
-    assert ui.page.get_attribute(f"{pct} .sweep-axis-max", "placeholder") == "-80"
+    # One group per step of the strategy's own schedule: a minutes range and a
+    # % range, each "min, max, increment".
+    step1 = f"{row} .sweep-graduated-axes[data-step='0']"
+    step2 = f"{row} .sweep-graduated-axes[data-step='1']"
+    ui.page.wait_for_selector(step1, timeout=15000)
+    assert ui.page.inner_text(f"{step1} .sweep-graduated-axis-heading") == "Step 1: (30,-200)"
+    assert ui.page.inner_text(f"{step2} .sweep-graduated-axis-heading") == "Step 2: (60,-100)"
+    assert ui.page.get_attribute(f"{step1} input[data-axis=minutes]", "aria-label") == (
+        "Graduated Stop Loss % Step minutes (min, max, increment) for step 1")
+    assert ui.page.get_attribute(f"{step1} input[data-axis=pct]", "aria-label") == (
+        "Graduated Stop Loss % Loss % (min, max, increment) for step 1")
+    assert ui.page.input_value(f"{step1} input[data-axis=minutes]") == ""
 
-    # The minutes axis alone: each value rewrites the first step's minute of
-    # the catalog template (the other step stays).
-    ui.page.fill(f"{minutes} .sweep-axis-min", "15")
-    ui.page.fill(f"{minutes} .sweep-axis-max", "30")
-    ui.page.fill(f"{minutes} .sweep-axis-increment", "15")
-    # The minutes axis is prefilled from its catalog defaults once touched:
-    # the test fills all three, so this re-checks the typed values.
-    assert ui.page.input_value(f"{minutes} .sweep-axis-min") == "15"
+    # One step swept: its minutes and % vary, the other step stays as written.
+    ui.page.fill(f"{step1} input[data-axis=minutes]", "15, 45, 5")
+    ui.page.fill(f"{step1} input[data-axis=pct]", "-200, -150, 10")
     ui.page.wait_for_function(
         """() => { const row = document.querySelector('#sweepRanges .sweep-range-row[data-param=GRADUATED_SL]');
-            return row && row.querySelector('.sweep-count').textContent.trim() === '× 2'; }""",
+            return row && row.querySelector('.sweep-count').textContent.trim() === '\u00d7 42'; }""",
         timeout=15000)
     assert ui.page.evaluate("strategyUI.collectSweepRanges().ranges") == {
-        "GRADUATED_SL": {"axes": [{"axis": "minutes", "min": 15, "max": 30, "increment": 15}]}}
+        "GRADUATED_SL": {"ranges": "([15,45,5],[-200,-150,10])",
+                         "base": "(30,-200),(60,-100)", "swept": [0]}}
     # The JS expansion mirrors the backend's.
-    assert ui.page.evaluate(
-        "StrategyUI.expandGraduatedAxes('GRADUATED_SL', [{axis: 'minutes', min: 15, max: 30, increment: 15}], strategyUI.catalogDefinitions().GRADUATED_SL).values.join('; ')") == "(15,-200),(60,-100); (30,-200),(60,-100)"
+    expansion = ui.page.evaluate(
+        "StrategyUI.expandGraduatedStepRanges([[[15,45,5],[-200,-150,10]]], '(30,-200),(60,-100)', "
+        "'GRADUATED_SL')")
+    assert "error" not in expansion
+    assert expansion["values"][0] == "(15,-200),(60,-100)"
+    assert expansion["values"][-1] == "(45,-150),(60,-100)"
+    assert len(expansion["values"]) == 42
 
-    # Both axes: the % axis rewrites the first step's cut-off too. The
-    # % axis's range fields are blank until filled, so fill all three; the
-    # Values list then overrides them.
-    ui.page.fill(f"{pct} .sweep-axis-min", "-200")
-    ui.page.fill(f"{pct} .sweep-axis-max", "-80")
-    ui.page.fill(f"{pct} .sweep-axis-increment", "10")
-    ui.page.fill(f"{pct} .sweep-axis-values", "-200, -150")
-    # 3, not 4: (30,-200),(60,-100) is generated by both axes and is counted once.
-    ui.page.wait_for_function(
-        """() => { const row = document.querySelector('#sweepRanges .sweep-range-row[data-param=GRADUATED_SL]');
-            return row && row.querySelector('.sweep-count').textContent.trim() === '× 3'; }""",
-        timeout=15000)
-    ranges = ui.page.evaluate("strategyUI.collectSweepRanges().ranges")
-    assert ranges["GRADUATED_SL"] == {"axes": [
-        {"axis": "minutes", "min": 15, "max": 30, "increment": 15},
-        {"axis": "pct", "values": [-200, -150]},
-    ]}
-    # A wrong-sign % for a stop loss is refused in the row, before sending.
-    ui.page.fill(f"{pct} .sweep-axis-values", "100")
+    # A range whose minutes reach the other step's minute is refused in the row.
+    ui.page.fill(f"{step1} input[data-axis=minutes]", "15, 60, 5")
     ui.page.wait_for_function(
         """() => { const row = document.querySelector('#sweepRanges .sweep-range-row[data-param=GRADUATED_SL]');
             return row && row.querySelector('.sweep-row-error').textContent.trim() !== ''; }""",
         timeout=15000)
+    assert "two steps at one minute" in ui.page.inner_text(f"{row} .sweep-row-error")
     assert "GRADUATED_SL" not in ui.page.evaluate("strategyUI.collectSweepRanges().ranges")
+
+    # The same ranges typed in the schedule box, against a one-step base.
+    ui.page.fill(f"{row} .sweep-values", "([15,45,5],[-200,-150,10])")
+    ui.page.fill(f"{step1} input[data-axis=minutes]", "")
+    ui.page.fill(f"{step1} input[data-axis=pct]", "")
+    ui.page.wait_for_function(
+        """() => { const row = document.querySelector('#sweepRanges .sweep-range-row[data-param=GRADUATED_SL]');
+            return row && row.querySelector('.sweep-count').textContent.trim() === '\u00d7 42'; }""",
+        timeout=15000)
+    ranges = ui.page.evaluate("strategyUI.collectSweepRanges().ranges")
+    assert ranges["GRADUATED_SL"]["ranges"] == "([15,45,5],[-200,-150,10])"
+    assert ranges["GRADUATED_SL"]["base"] == "(30,-200),(60,-100)"
 
     ui.page.screenshot(path="graduated_sweep_axes.png")

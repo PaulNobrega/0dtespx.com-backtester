@@ -23,22 +23,24 @@ def expand_range(name: str, spec: Any) -> list[Any]:
     """
     if not isinstance(spec, dict):
         raise ValueError(f"Sweep range for {name} must be an object with values or min/max/increment.")
-    if "axes" in spec and spec["axes"] is not None:
-        from ..param_catalog import ALL_PARAMS, expand_graduated_axis
+    if "ranges" in spec and spec["ranges"] is not None:
+        # Compact per-step sweep: "([15,60,5],[30,50,5])" with the schedule
+        # those ranges rewrite in ``base`` (see param_catalog
+        # expand_graduated_step_ranges, which validates and expands it).
+        from ..param_catalog import ALL_PARAMS
 
         if ALL_PARAMS.get(name, {}).get("param_type") != "graduated":
-            raise ValueError(f"Sweep axes are for graduated schedules only; {name} is not a graduated schedule.")
-        axes = spec["axes"]
-        if not isinstance(axes, list) or not axes:
-            raise ValueError(f"Sweep axes for {name} must be a non-empty list of axis specs.")
-        schedule_values: list[str] = []
-        for axis_spec in axes:
-            schedule_values.extend(expand_graduated_axis(axis_spec, name))
-        if len(schedule_values) > MAX_VALUES_PER_PARAM:
             raise ValueError(
-                f"Sweep axes for {name} expand to {len(schedule_values)} schedules; at most {MAX_VALUES_PER_PARAM}."
+                f"Sweep ranges for {name} are for graduated schedules only; {name} is not a graduated schedule."
             )
-        return list(dict.fromkeys(schedule_values))
+        from ..param_catalog import expand_graduated_step_ranges
+
+        swept = spec.get("swept")
+        if isinstance(swept, list):
+            swept = [int(i) for i in swept if isinstance(i, int) and not isinstance(i, bool)]
+        values, _base = expand_graduated_step_ranges(spec["ranges"], name, spec.get("base"),
+                                                     swept=swept or None)
+        return list(dict.fromkeys(values))
     if not ("values" in spec and spec["values"] is not None):
         from ..param_catalog import ALL_PARAMS
 

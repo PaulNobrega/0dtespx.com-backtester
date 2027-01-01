@@ -22,7 +22,7 @@ import math
 import os
 from dataclasses import dataclass
 from datetime import date
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 from .signals.schedule import (canonical_clock_time, canonical_days_of_week, clock_clamp, format_clock,
                                parse_clock_time, parse_days_of_week)
@@ -1718,14 +1718,9 @@ WHISPERTRADES_PARAMS: dict[str, dict[str, Any]] = {
             "(45,50),(120,25),(390,25)",
             "(30,50),(60,30),(90,25)",
         ],
-        # Sweep axes: sweep the step minutes (time) and the profit % cut-offs
-        # independently. The ranges generate one schedule per (minute, %) pair
-        # from the step template in ``sweep_axis_template``.
-        "sweep_axes": [
-            {"axis": "minutes", "label": "Step minutes", "min": 15, "max": 120, "step": 15},
-            {"axis": "pct", "label": "Profit % cut-off", "min": 25, "max": 50, "step": 5},
-        ],
-        "sweep_axis_template": [[30, 50], [60, 25]],
+        # A graduated schedule is swept per step (see expand_graduated_step_ranges):
+        # the UI's row lists the strategy's own steps, each with a minutes and a
+        # % range.
         "category": "non_whispertrades",
         "group": "exit",
         "section": "Exit Method",
@@ -1754,14 +1749,9 @@ WHISPERTRADES_PARAMS: dict[str, dict[str, Any]] = {
             "(30,-150),(60,-80),(390,-80)",
             "(30,-200),(60,-120),(90,-100)",
         ],
-        # Sweep axes: sweep the step minutes (time) and the loss % cut-offs
-        # independently. The ranges generate one schedule per (minute, %) pair
-        # from the step template in ``sweep_axis_template``.
-        "sweep_axes": [
-            {"axis": "minutes", "label": "Step minutes", "min": 15, "max": 120, "step": 15},
-            {"axis": "pct", "label": "Loss % cut-off", "min": -200, "max": -80, "step": 10},
-        ],
-        "sweep_axis_template": [[30, -200], [60, -100]],
+        # A graduated schedule is swept per step (see expand_graduated_step_ranges):
+        # the UI's row lists the strategy's own steps, each with a minutes and a
+        # % range.
         "category": "non_whispertrades",
         "group": "exit",
         "section": "Exit Method",
@@ -4177,8 +4167,6 @@ def get_catalog_for_builder() -> dict[str, Any]:
             "sweep_max": param.get("sweep_max"),
             "sweep_step": param.get("sweep_step"),
             "sweep_values": param.get("sweep_values", []),
-            "sweep_axes": param.get("sweep_axes", []),
-            "sweep_axis_template": param.get("sweep_axis_template"),
             "unit": param.get("unit"),
             "required": bool(param.get("required", False)),
             "deprecated": bool(param.get("deprecated", False)),
@@ -4344,61 +4332,145 @@ def canonical_schedule(value: Any) -> Any:
     return ",".join("(%s,%s)" % (_schedule_number(m), _schedule_number(v)) for m, v in pairs)
 
 
-def expand_graduated_axis(spec: Any, name: str) -> list[str]:
-    """Expand a graduated axis spec into schedule strings.
+def expand_graduated_step_ranges(spec: Any, name: str, base: Any,
+                                  swept: Optional[Sequence[int]] = None) -> tuple[list[str], str]:
+    """Expand one compact per-step sweep into its explicit schedule list.
 
-    ``spec`` is ``{"axis": "minutes" | "pct", "min": ..., "max": ..., "increment": ...}``
-    or a ``{"values": [...]}`` list for that axis. The axis sweeps the template's
-    first step only (the other steps are copied unchanged); the axis list is
-    generated as ``min + i * increment`` (ints when integral). Returns the
-    canonical schedule text for each axis value, in axis order.
+    ``"([15,60,5],[30,50,5])"`` gives each swept step a
+    ``[minutesMin, minutesMax, minutesIncrement]`` range and a
+    ``[pctMin, pctMax, pctIncrement]`` range; the sweep is the Cartesian product
+    of all of them. ``spec`` is either that text or the equivalent
+    list ``[[mLo, mHi, mI], [pLo, pHi, pI]]`` per step. Returns
+    ``(values, base_text)``: the canonical schedule texts :func:`expand_range`
+    accepts directly, and ``base``'s canonical text (the schedule the ranges
+    rewrote, which the plan validates the method against). Raises
+    ``ValueError`` for a malformed, mis-signed or empty range; a value that
+    would collide two steps on one minute is refused, because engine_parts
+    reads a schedule's steps by minute.
     """
-    if not isinstance(spec, dict):
-        raise ValueError(f"Sweep axis for {name} must be an object with values or min/max/increment.")
-    if "values" in spec and spec["values"] is not None:
-        values = spec["values"]
-        if not isinstance(values, list):
-            raise ValueError(f"Sweep axis values for {name} must be a list.")
-        if not values:
-            raise ValueError(f"Sweep axis values for {name} are empty.")
-        axis_values = [v for v in values]
+    import re
+
+    def shape() -> ValueError:
+        return ValueError(
+            f"Sweep '{name}' needs a range per step: ([minutesMin,minutesMax,increment],[pctMin,pctMax,increment]) "
+            f"e.g. \"([15,60,5],[30,50,5])\" for one step; got {str(spec)[:80]!r}."
+        )
+
+    triples: list[tuple[float, float, float]] = []
+    if isinstance(spec, str):
+        text = spec.strip()
+        found = re.findall(
+            r"\[\s*(-?[0-9]+(?:\.[0-9]+)?)\s*,\s*(-?[0-9]+(?:\.[0-9]+)?)\s*,\s*(-?[0-9]+(?:\.[0-9]+)?)\s*\]",
+            text)
+        # nothing outside the triples: "[", "]", ",", "(", ")" and spaces only
+        residue = re.sub(
+            r"\[\s*-?[0-9]+(?:\.[0-9]+)?\s*,\s*-?[0-9]+(?:\.[0-9]+)?\s*,"
+            r"\s*-?[0-9]+(?:\.[0-9]+)?\s*\]", "", text)
+        if found and not residue.replace("[", "").replace("]", "").replace(",", "") \
+                .replace("(", "").replace(")", "").strip():
+            triples = [tuple(float(v) for v in match) for match in found]
+        else:
+            raise shape()
+    elif isinstance(spec, (list, tuple)):
+        for pair in spec:
+            if not isinstance(pair, (list, tuple)) or len(pair) != 2 or \
+                    any(not isinstance(item, (list, tuple)) or len(item) != 3 for item in pair):
+                raise shape()
+            for item in pair:
+                try:
+                    triples.append(tuple(float(x) for x in item))
+                except (TypeError, ValueError) as exc:
+                    raise shape() from exc
     else:
-        missing = [k for k in ("min", "max") if spec.get(k) is None]
-        if missing:
-            raise ValueError(
-                f"Sweep axis for {name} needs both min and max (missing {', '.join(missing)}), or a values list."
-            )
-        try:
-            lo = float(spec["min"]); hi = float(spec["max"])
-            raw_step = spec.get("increment") if spec.get("increment") is not None else spec.get("step", 1)
-            step = float(raw_step if raw_step is not None else 1)
-        except (TypeError, ValueError) as exc:
-            raise ValueError(f"Sweep axis for {name} must use numbers for min, max and increment.") from exc
-        if not all(math.isfinite(v) for v in (lo, hi, step)):
-            raise ValueError(f"Sweep axis for {name} must use finite numbers.")
-        if step <= 0:
-            raise ValueError(f"Sweep axis increment for {name} must be greater than zero.")
-        if lo > hi:
-            raise ValueError(f"Sweep axis for {name} has min {spec['min']} greater than max {spec['max']}.")
+        raise shape()
+    if not triples or len(triples) % 2:
+        raise shape()
+
+    steps = _parse_graduated_text(base)
+    if not isinstance(steps, (list, tuple)) or not steps:
+        raise ValueError(
+            f"Sweep '{name}' needs a base schedule to rewrite, e.g. "
+            f'{{"ranges": "([15,60,5],[30,50,5])", "base": "(30,50),(60,25)"}}; got base {base!r}.'
+        )
+    per_step = [list(pair) for pair in steps]
+    # ``swept`` names which base steps the ranges rewrite (0-based indexes);
+    # every other step keeps its base value. Without it the ranges are one pair
+    # per step -- and a base with fewer steps than pairs supplies the steps the
+    # compact text names itself (its first value).
+    triples_count = len(triples) // 2
+    # The pairs are the swept steps, in the base's order: fewer than the base
+    # has means the later steps stay at their base value.
+    indexes = list(swept) if swept is not None else list(range(triples_count))
+    if swept is None and triples_count > len(per_step):
+        for position in range(len(per_step), triples_count):
+            minutes_range, pct_range = (triples[2 * position], triples[2 * position + 1])
+            per_step.append([minutes_range[0], pct_range[0]])
+    if not indexes or any(isinstance(i, bool) or not isinstance(i, int) or i < 0 or i >= len(per_step)
+                          for i in indexes):
+        raise ValueError(
+            f"Sweep '{name}' names step index{'es' if len(indexes) != 1 else ''} {indexes!r} outside its "
+            f"{len(per_step)}-step base schedule."
+        )
+    if len(indexes) * 2 != len(triples):
+        given = len(triples) // 2
+        raise ValueError(
+            f"Sweep '{name}' gives {given} step range{'s' if given != 1 else ''} for "
+            f"{len(indexes)} swept step{'s' if len(indexes) != 1 else ''}; give one (minutes, %) pair per swept step."
+        )
+
+    ranges = [(triples[i], triples[i + 1]) for i in range(0, len(triples), 2)]
+    for position, index in enumerate(indexes):
+        minutes_range, pct_range = ranges[position]
+        for lo, hi, step in (minutes_range, pct_range):
+            if not all(math.isfinite(v) for v in (lo, hi, step)):
+                raise ValueError(f"Sweep '{name}' step {index + 1} needs finite range numbers.")
+            if step <= 0:
+                raise ValueError(f"Sweep '{name}' step {index + 1} needs an increment above zero.")
+            if lo > hi:
+                raise ValueError(f"Sweep '{name}' step {index + 1} has a minimum {lo} above its maximum {hi}.")
+
+    def span(lo: float, hi: float, step: float) -> list[float]:
         count = int(math.floor((hi - lo) / step + 1e-9)) + 1
-        axis_values = [lo + i * step for i in range(count)]
-    axis = spec.get("axis")
-    if axis not in ("minutes", "pct"):
-        raise ValueError(f"Sweep axis for {name} must be 'minutes' or 'pct'.")
-    definition = ALL_PARAMS.get(name, {})
-    template = definition.get("sweep_axis_template")
-    if not template:
-        raise ValueError(f"Sweep axis for {name} needs a sweep_axis_template in the catalog.")
-    index = 0 if axis == "minutes" else 1
-    out: list[str] = []
-    for value in axis_values:
-        pairs = [list(pair) for pair in template]
-        pairs[0][index] = value
+        return [lo + i * step for i in range(count)]
+
+    import itertools
+
+    from .optimizers.params import MAX_VALUES_PER_PARAM
+
+    # Each swept step is its own axis; a step the sweep leaves alone keeps its
+    # base value, so its minutes can never collide with a swept step's.
+    per_axis = [[] for _ in per_step]
+    for position, index in enumerate(indexes):
+        minutes_range, pct_range = ranges[position]
+        per_axis[index] = [(minute, pct) for minute in span(*minutes_range) for pct in span(*pct_range)]
+    for index, pair in enumerate(per_step):
+        if not per_axis[index]:
+            per_axis[index] = [(pair[0], pair[1])]
+    total = 1
+    for axis in per_axis:
+        total *= len(axis)
+    if total > MAX_VALUES_PER_PARAM:
+        raise ValueError(f"Sweep '{name}' expands to {total} schedules; at most {MAX_VALUES_PER_PARAM}.")
+
+    values: list[str] = []
+    for combination in itertools.product(*per_axis):
+        pairs = [list(pair) for pair in per_step]
+        for index, (minute, pct) in zip(indexes, combination):
+            pairs[index][0] = round(minute, 10)
+            pairs[index][1] = round(pct, 10)
+        minutes = [pair[0] for pair in pairs]
+        if len(set(minutes)) != len(minutes):
+            raise ValueError(
+                f"Sweep '{name}' puts two steps at one minute ("
+                + ", ".join(_schedule_number(m) for m in minutes)
+                + "); the swept minutes must never meet another step's. The base's minutes are "
+                + ", ".join(_schedule_number(pair[0]) for pair in per_step) + "."
+            )
         text = canonical_schedule(pairs)
         if not isinstance(text, str):
-            raise ValueError(f"Sweep axis value {value!r} for {name} produced no schedule.")
-        out.append(text)
-    return out
+            raise ValueError(f"Sweep '{name}' produced no schedule for {pairs!r}.")
+        values.append(text)
+    return values, canonical_schedule(base)
 
 
 def _parse_graduated_text(text: Any) -> Any:

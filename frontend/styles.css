@@ -3066,11 +3066,12 @@ a.btn:visited {
     padding: 0.18rem 0.55rem;
 }
 
-/* Graduated axis sweep: one group per axis (step minutes / % cut-off). */
+/* Graduated sweep: one group per step of the strategy's own schedule, each
+   with a minutes range and a % range ("min, max, increment"). */
 .sweep-graduated-axes {
     grid-column: 2 / -1;
     display: grid;
-    grid-template-columns: minmax(120px, 0.9fr) repeat(3, minmax(64px, 0.55fr)) minmax(140px, 1fr) 4.2rem;
+    grid-template-columns: minmax(150px, 1.1fr) minmax(170px, 1fr) minmax(170px, 1fr);
     gap: 0.5rem;
     align-items: center;
     padding: 0.35rem 0.5rem;
@@ -3081,13 +3082,6 @@ a.btn:visited {
 .sweep-graduated-axis-heading {
     font-size: 0.82rem;
     font-weight: 600;
-}
-
-.sweep-axis-count {
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
-    color: var(--accent-strong);
-    text-align: right;
 }
 
 .sweep-axis-error {

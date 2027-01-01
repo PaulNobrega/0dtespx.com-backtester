@@ -32,7 +32,7 @@ from backend.optimizers.manager import OptimizerManager, SweepSpec, SweepValidat
 from backend.optimizers.optuna_runner import OptunaOptimizer
 from backend.optimizers.params import identity_params, param_hash
 from backend.optimizers.space import ParamSpace
-from backend.param_catalog import ALL_PARAMS, expand_graduated_axis, validate_param_value
+from backend.param_catalog import ALL_PARAMS, expand_graduated_step_ranges, validate_param_value
 from backend.starlark_gen import generate_strategy_code
 from packages.zerodtespx_api.dtespx_client.mock import (
     MockDteSpxClient,
@@ -143,77 +143,100 @@ def test_expand_range_refuses_min_max_for_graduated():
 
 
 # ---------------------------------------------------------------------------
-# Axis sweep: step minutes and % cut-off axes
+# Per-step sweep: a range for each step's minutes and %
 # ---------------------------------------------------------------------------
 
 
-def test_catalog_offers_graduated_sweep_axes():
-    for name, axes in (("GRADUATED_TP", ("minutes", "pct")), ("GRADUATED_SL", ("minutes", "pct"))):
-        offered = ALL_PARAMS[name].get("sweep_axes") or []
-        assert [a["axis"] for a in offered] == list(axes), name
-        for axis in offered:
-            assert axis["min"] <= axis["max"] and axis["step"] > 0
-            assert ALL_PARAMS[name].get("sweep_axis_template"), name
+def test_catalog_says_graduated_steps_are_swept_individually():
+    for name in ("GRADUATED_TP", "GRADUATED_SL"):
+        assert ALL_PARAMS[name].get("param_type") == "graduated", name
+        assert not ALL_PARAMS[name].get("sweep_axes"), name
 
 
-def test_expand_graduated_axis_minutes_and_pct():
-    assert expand_graduated_axis({"axis": "minutes", "min": 15, "max": 45, "increment": 15}, "GRADUATED_TP") == [
-        "(15,50),(60,25)", "(30,50),(60,25)", "(45,50),(60,25)"]
-    assert expand_graduated_axis({"axis": "pct", "min": 25, "max": 35, "increment": 5}, "GRADUATED_TP") == [
-        "(30,25),(60,25)", "(30,30),(60,25)", "(30,35),(60,25)"]
-    assert expand_graduated_axis({"axis": "pct", "min": -200, "max": -180, "increment": 10}, "GRADUATED_SL") == [
-        "(30,-200),(60,-100)", "(30,-190),(60,-100)", "(30,-180),(60,-100)"]
-    assert expand_graduated_axis({"axis": "pct", "values": [50, 25]}, "GRADUATED_TP") == [
-        "(30,50),(60,25)", "(30,25),(60,25)"]
-    with pytest.raises(ValueError, match="min and max"):
-        expand_graduated_axis({"axis": "minutes", "min": 30}, "GRADUATED_TP")
-    with pytest.raises(ValueError, match="greater than zero"):
-        expand_graduated_axis({"axis": "pct", "min": 25, "max": 50, "increment": 0}, "GRADUATED_TP")
+def test_expand_step_ranges_text_and_list():
+    assert expand_graduated_step_ranges("([15,45,5],[-200,-150,10])", "GRADUATED_SL", "(30,-200),(60,-100)") == (
+        ["(15,-200),(60,-100)", "(15,-190),(60,-100)", "(15,-180),(60,-100)", "(15,-170),(60,-100)",
+         "(15,-160),(60,-100)", "(15,-150),(60,-100)", "(20,-200),(60,-100)", "(20,-190),(60,-100)",
+         "(20,-180),(60,-100)", "(20,-170),(60,-100)", "(20,-160),(60,-100)", "(20,-150),(60,-100)",
+         "(25,-200),(60,-100)", "(25,-190),(60,-100)", "(25,-180),(60,-100)", "(25,-170),(60,-100)",
+         "(25,-160),(60,-100)", "(25,-150),(60,-100)", "(30,-200),(60,-100)", "(30,-190),(60,-100)",
+         "(30,-180),(60,-100)", "(30,-170),(60,-100)", "(30,-160),(60,-100)", "(30,-150),(60,-100)",
+         "(35,-200),(60,-100)", "(35,-190),(60,-100)", "(35,-180),(60,-100)", "(35,-170),(60,-100)",
+         "(35,-160),(60,-100)", "(35,-150),(60,-100)", "(40,-200),(60,-100)", "(40,-190),(60,-100)",
+         "(40,-180),(60,-100)", "(40,-170),(60,-100)", "(40,-160),(60,-100)", "(40,-150),(60,-100)",
+         "(45,-200),(60,-100)", "(45,-190),(60,-100)", "(45,-180),(60,-100)", "(45,-170),(60,-100)",
+         "(45,-160),(60,-100)", "(45,-150),(60,-100)"], "(30,-200),(60,-100)")
+    # the list form is one [minutes], [pct] pair per step
+    assert expand_graduated_step_ranges([[[20, 45, 5], [-150, -100, 10]]], "GRADUATED_SL",
+                                        "(30,-200),(60,-100)", swept=[0])[0][0] == "(20,-150),(60,-100)"
+    # two steps swept: the product of both ranges
+    values, base = expand_graduated_step_ranges(
+        "([20,30,5],[-150,-100,10]),([40,50,5],[-90,-60,5])", "GRADUATED_SL", "(30,-200),(60,-100)")
+    assert base == "(30,-200),(60,-100)" and len(values) == 3 * 6 * 3 * 7
+    assert values[0] == "(20,-150),(40,-90)" and values[-1] == "(30,-100),(50,-60)"
 
 
-def test_expand_range_expands_graduated_axes_and_dedups():
-    assert expand_range("GRADUATED_TP", {"axes": [
-        {"axis": "minutes", "min": 15, "max": 30, "increment": 15},
-        {"axis": "pct", "values": [50, 25]},
-    ]}) == ["(15,50),(60,25)", "(30,50),(60,25)", "(30,25),(60,25)"]
-    with pytest.raises(ValueError, match="graduated"):
-        expand_range("SHORT_PUT_DELTA", {"axes": [{"axis": "minutes", "min": 15, "max": 30, "increment": 15}]})
+def test_expand_step_ranges_refuses_bad_ranges():
+    with pytest.raises(ValueError, match=r"minutesMin,minutesMax,increment"):
+        expand_graduated_step_ranges("([15,60],[30,50,5])", "GRADUATED_SL", "(30,-200),(60,-100)")
+    with pytest.raises(ValueError, match="increment above zero"):
+        expand_graduated_step_ranges("([15,60,0],[-200,-150,10])", "GRADUATED_SL", "(30,-200),(60,-100)")
+    with pytest.raises(ValueError, match="minimum 60.0 above its maximum 15.0"):
+        expand_graduated_step_ranges("([60,15,5],[-200,-150,10])", "GRADUATED_SL", "(30,-200),(60,-100)")
+    with pytest.raises(ValueError, match="one minute"):
+        expand_graduated_step_ranges("([15,60,5],[-200,-150,10])", "GRADUATED_SL", "(30,-200),(60,-100)",
+                                     swept=[1])
+    with pytest.raises(ValueError, match="base schedule"):
+        expand_graduated_step_ranges("([15,60,5],[-200,-150,10])", "GRADUATED_SL", "")
 
 
-def test_plan_expands_graduated_axes_into_the_space(db):
+def test_expand_range_accepts_step_ranges_with_a_base():
+    assert expand_range("GRADUATED_TP", {
+        "ranges": "([30,50,5],[40,60,5])", "base": "(30,50)"}) == [
+        "(30,40)", "(30,45)", "(30,50)", "(30,55)", "(30,60)",
+        "(35,40)", "(35,45)", "(35,50)", "(35,55)", "(35,60)",
+        "(40,40)", "(40,45)", "(40,50)", "(40,55)", "(40,60)",
+        "(45,40)", "(45,45)", "(45,50)", "(45,55)", "(45,60)",
+        "(50,40)", "(50,45)", "(50,50)", "(50,55)", "(50,60)"]
+    with pytest.raises(ValueError, match="graduated schedules only"):
+        expand_range("SHORT_PUT_DELTA", {"ranges": "([30,50,5],[40,60,5])", "base": "(30,50)"})
+    with pytest.raises(ValueError, match="base schedule"):
+        expand_range("GRADUATED_TP", {"ranges": "([30,50,5],[40,60,5])"})
+
+
+def test_plan_expands_step_ranges_into_the_space(db):
     manager = make_manager(db, ParamPlatform())
     uuid = graduated_strategy(db)
     spec = SweepSpec(strategy_ids=[uuid], sweep_mode="grid", objectives=MAX,
-                     grid_params={"GRADUATED_SL": {"axes": [
-                         {"axis": "minutes", "min": 15, "max": 30, "increment": 15},
-                         {"axis": "pct", "min": -200, "max": -190, "increment": 10},
-                     ]}})
+                     grid_params={"GRADUATED_SL": {"ranges": "([15,45,5],[-200,-150,10])",
+                                                   "base": "(30,-200),(60,-100)", "swept": [0]}})
     plan = manager.plan_sweep(spec.resolved())
-    assert plan.strategies[0].space.values["GRADUATED_SL"] == [
-        "(15,-200),(60,-100)", "(30,-200),(60,-100)", "(30,-190),(60,-100)"]
-    assert plan.strategies[0].space.size == 3
+    values = plan.strategies[0].space.values["GRADUATED_SL"]
+    assert len(values) == 42 and values[0] == "(15,-200),(60,-100)" and values[-1] == "(45,-150),(60,-100)"
+    assert all(v.endswith(",(60,-100)") for v in values)  # the unswept step is held
+    assert plan.strategies[0].space.size == 42
 
 
-def test_plan_refuses_wrong_sign_axis_values(db):
+def test_plan_refuses_a_wrong_sign_step_range(db):
     manager = make_manager(db, ParamPlatform())
     uuid = graduated_strategy(db)
     spec = SweepSpec(strategy_ids=[uuid], sweep_mode="grid", objectives=MAX,
-                     grid_params={"GRADUATED_SL": {"axes": [{"axis": "pct", "min": 100, "max": 200, "increment": 50}]}})
-    with pytest.raises(SweepValidationError):
+                     grid_params={"GRADUATED_SL": {"ranges": "([15,45,5],[200,250,10])",
+                                                   "base": "(30,-200),(60,-100)", "swept": [0]}})
+    with pytest.raises(SweepValidationError, match="invalid sweep value"):
         manager.plan_sweep(spec.resolved())
 
 
-def test_axis_expansion_validates_as_sweep_values():
-    # The minutes axis stops at 45: at 60 the first step would land on the
-    # template's second step's minute, a duplicate the schedule check refuses.
-    for name, spec in (("GRADUATED_TP", {"axis": "minutes", "min": 15, "max": 45, "increment": 15}),
-                       ("GRADUATED_TP", {"axis": "pct", "min": 25, "max": 50, "increment": 5}),
-                       ("GRADUATED_SL", {"axis": "minutes", "min": 15, "max": 45, "increment": 15}),
-                       ("GRADUATED_SL", {"axis": "pct", "min": -200, "max": -80, "increment": 10})):
-        values, rejected = prepare_values(name, expand_graduated_axis(spec, name))
-        assert rejected == [], (name, spec, rejected)
-        assert values == expand_graduated_axis(spec, name)
-
+def test_step_expansion_validates_as_sweep_values():
+    for name, base, ranges in (
+            ("GRADUATED_TP", "(30,50)", "([15,45,5],[25,50,5])"),
+            ("GRADUATED_SL", "(30,-200),(60,-100)", "([15,45,5],[-200,-150,10])"),
+            ("GRADUATED_SL", "(30,-200),(60,-100)",
+             "([20,30,5],[-150,-100,10]),([40,50,5],[-90,-60,5])")):
+        values, _base = expand_graduated_step_ranges(ranges, name, base)
+        accepted, rejected = prepare_values(name, values)
+        assert rejected == [], (name, ranges, rejected)
+        assert accepted == values
 
 # ---------------------------------------------------------------------------
 # Plan: method coupling and fixed strategy overrides
